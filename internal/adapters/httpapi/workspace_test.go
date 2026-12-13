@@ -233,6 +233,7 @@ func TestRegisteredWorkspaceIsolation(t *testing.T) {
 	list := func(actor, query string) struct {
 		Items []runapp.PolicyRunSummary `json:"items"`
 		Next  string                    `json:"nextCursor"`
+		Total *int64                    `json:"total"`
 	} {
 		t.Helper()
 		out := call("GET", "/api/v1alpha1/runs"+query, actor, "shared", "", "", nil)
@@ -240,6 +241,7 @@ func TestRegisteredWorkspaceIsolation(t *testing.T) {
 		var page struct {
 			Items []runapp.PolicyRunSummary `json:"items"`
 			Next  string                    `json:"nextCursor"`
+			Total *int64                    `json:"total"`
 		}
 		if e := json.Unmarshal(out.Body.Bytes(), &page); e != nil {
 			t.Fatal(e)
@@ -259,6 +261,19 @@ func TestRegisteredWorkspaceIsolation(t *testing.T) {
 	first := list("alice", "?limit=1")
 	if first.Next == "" || len(first.Items) != 1 {
 		t.Fatal("missing cursor")
+	}
+	if first.Total != nil {
+		t.Fatal("total must be opt-in")
+	}
+	for _, query := range []string{"?limit=1&includeTotal=true", "?limit=1&includeTotal=true&cursor=" + url.QueryEscape(first.Next)} {
+		page := list("alice", query)
+		if page.Total == nil || *page.Total != 3 {
+			t.Fatalf("total must ignore page cursor: %+v", page)
+		}
+	}
+	page := list("alice", "?createdBy=alice&includeTotal=true")
+	if page.Total == nil || *page.Total != 2 {
+		t.Fatalf("total must respect creator filter: %+v", page)
 	}
 	next := list("bob", "?limit=1&cursor="+url.QueryEscape(first.Next))
 	if len(next.Items) != 1 || next.Items[0].ID == first.Items[0].ID {

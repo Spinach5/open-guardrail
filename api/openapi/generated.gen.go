@@ -770,6 +770,9 @@ type PolicyRunCreation struct {
 type PolicyRunPage struct {
 	Items      []PolicyRunSummary `json:"items"`
 	NextCursor *string            `json:"nextCursor,omitempty"`
+
+	// Total Filtered total, independent of cursor; returned only with includeTotal=true.
+	Total *int64 `json:"total,omitempty"`
 }
 
 // PolicyRunSummary Bounded Run list item. Read the Run detail endpoint for changeSet.
@@ -1073,6 +1076,9 @@ type RunCreatorFilter = string
 // RunCursor defines model for RunCursor.
 type RunCursor = string
 
+// RunIncludeTotal defines model for RunIncludeTotal.
+type RunIncludeTotal = bool
+
 // RunLimit defines model for RunLimit.
 type RunLimit = int
 
@@ -1233,6 +1239,9 @@ type ListManagedPolicyRunsParams struct {
 
 	// Cursor Opaque cursor returned by the preceding page. Do not inspect or construct it.
 	Cursor *RunCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// IncludeTotal Include the filtered total, independently of the page cursor.
+	IncludeTotal *RunIncludeTotal `form:"includeTotal,omitempty" json:"includeTotal,omitempty"`
 }
 
 // ListManagedRunSubmissionsParams defines parameters for ListManagedRunSubmissions.
@@ -1340,6 +1349,9 @@ type ListPolicyRunsParams struct {
 
 	// Cursor Opaque cursor returned by the preceding page. Do not inspect or construct it.
 	Cursor *RunCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// IncludeTotal Include the filtered total, independently of the page cursor.
+	IncludeTotal *RunIncludeTotal `form:"includeTotal,omitempty" json:"includeTotal,omitempty"`
 }
 
 // CreatePolicyRunParams defines parameters for CreatePolicyRun.
@@ -3660,6 +3672,18 @@ func NewListManagedPolicyRunsRequest(server string, params *ListManagedPolicyRun
 
 		}
 
+		if params.IncludeTotal != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeTotal", *params.IncludeTotal, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -4699,6 +4723,18 @@ func NewListPolicyRunsRequest(server string, params *ListPolicyRunsParams) (*htt
 		if params.Cursor != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeTotal != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "includeTotal", *params.IncludeTotal, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -12407,6 +12443,19 @@ func (siw *ServerInterfaceWrapper) ListManagedPolicyRuns(w http.ResponseWriter, 
 		return
 	}
 
+	// ------------- Optional query parameter "includeTotal" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeTotal", r.URL.Query(), &params.IncludeTotal, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeTotal"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeTotal", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListManagedPolicyRuns(w, r, params)
 	}))
@@ -13319,6 +13368,19 @@ func (siw *ServerInterfaceWrapper) ListPolicyRuns(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "includeTotal" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "includeTotal", r.URL.Query(), &params.IncludeTotal, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "includeTotal"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "includeTotal", Err: err})
 		}
 		return
 	}

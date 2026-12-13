@@ -674,6 +674,11 @@ type modelRunCursor struct {
 
 func (s *server) modelRunList(w http.ResponseWriter, r *http.Request, scope runapp.Scope) {
 	query := r.URL.Query()
+	includeTotal := query.Get("includeTotal")
+	if includeTotal != "" && includeTotal != "true" && includeTotal != "false" {
+		s.modelRunError(w, r, runapp.ErrInvalid)
+		return
+	}
 	limit := 20
 	if raw := query.Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
@@ -728,7 +733,16 @@ func (s *server) modelRunList(w http.ResponseWriter, r *http.Request, scope runa
 	response := struct {
 		Items      []runapp.PolicyRunSummary `json:"items"`
 		NextCursor *string                   `json:"nextCursor,omitempty"`
+		Total      *int64                    `json:"total,omitempty"`
 	}{Items: items}
+	if includeTotal == "true" {
+		total, err := s.options.ModelRuns.Count(r.Context(), scope, scene, businessID, status, result, createdBy, referenceKind, referenceID)
+		if err != nil {
+			s.modelRunError(w, r, err)
+			return
+		}
+		response.Total = &total
+	}
 	if more && len(items) > 0 {
 		last := items[len(items)-1]
 		encoded, _ := json.Marshal(modelRunCursor{CreatedAt: last.CreatedAt, ID: last.ID})

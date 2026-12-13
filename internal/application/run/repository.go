@@ -8,6 +8,7 @@ import (
 
 // Repository defines the persistence boundary independently of the SQL adapter.
 type Repository interface {
+	CountPolicyRuns(ctx context.Context, scope Scope, sceneKey, businessID, status, result, createdBy, referenceKind, referenceID string, now int64) (int64, error)
 	ReplayPolicyRun(context.Context, Scope, string, string, string, string, int64) (PolicyRun, error)
 	GetPolicyRun(ctx context.Context, scope Scope, id string) (PolicyRun, error)
 	CreatePolicyRun(ctx context.Context, scope Scope, input PolicyRunCreateInput) (PolicyRun, bool, error)

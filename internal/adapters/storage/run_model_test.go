@@ -89,6 +89,23 @@ func testPolicyRunSubmissionTransactionsBackend(t *testing.T, store *Store) {
 	}
 	otherScope := scope
 	otherScope.ProjectID = "other"
+	for _, test := range []struct {
+		name, scene, status, result, creator, kind, id string
+		scope                                          runapp.Scope
+		now, want                                      int64
+	}{
+		{name: "all", scope: scope, now: 1000, want: 1},
+		{name: "reference and creator", scope: scope, scene: "recovery", status: "OPEN", creator: scope.ActorID, kind: "repo", id: "org/payment", now: 1000, want: 1},
+		{name: "other creator", scope: scope, creator: "someone-else", now: 1000},
+		{name: "other project", scope: otherScope, now: 1000},
+		{name: "expired effective verdict", scope: scope, status: "EXPIRED", result: "UNKNOWN", now: 87401, want: 1},
+		{name: "expired no longer open", scope: scope, status: "OPEN", now: 87401},
+	} {
+		total, err := store.Runs().CountPolicyRuns(ctx, test.scope, test.scene, "", test.status, test.result, test.creator, test.kind, test.id, test.now)
+		if err != nil || total != test.want {
+			t.Fatalf("count %s = %d, want %d: %v", test.name, total, test.want, err)
+		}
+	}
 	if items, _, err := store.Runs().ListPolicyRuns(ctx, otherScope, "", "", "", "", "", "repo", "org/payment", 10, 0, "", 1000); err != nil || len(items) != 0 {
 		t.Fatalf("cross-project references=%+v err=%v", items, err)
 	}

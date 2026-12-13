@@ -781,6 +781,52 @@ func (s *Runs) ListPolicyRuns(ctx context.Context, scope runapp.Scope, sceneKey,
 	return out, more, nil
 }
 
+// CountPolicyRuns uses the same scope, live Scene and effective verdict rules as
+// ListPolicyRuns, without loading payloads or walking cursor pages.
+func (s *Runs) CountPolicyRuns(ctx context.Context, scope runapp.Scope, sceneKey, businessID, status, result, createdBy, referenceKind, referenceID string, now int64) (int64, error) {
+	if (referenceKind == "") != (referenceID == "") || (referenceKind != "" && !(resource.Reference{Kind: referenceKind, ID: referenceID}).Valid()) {
+		return 0, runapp.ErrInvalid
+	}
+	from := " FROM guardrail_run gr"
+	where := "gr.workspace_id=(SELECT id FROM workspace WHERE workspace_id=$1) AND gr.project_id=(SELECT id FROM project WHERE project_id=$2)"
+	if referenceKind != "" {
+		from = " FROM run_reference rr JOIN guardrail_run gr ON gr.id=rr.run_id"
+		where = "rr.workspace_id=(SELECT id FROM workspace WHERE workspace_id=$1) AND rr.project_id=(SELECT id FROM project WHERE project_id=$2) AND rr.ref_kind=$3 AND rr.ref_id=$4"
+	}
+	args := []any{scope.WorkspaceID, scope.ProjectID}
+	if referenceKind != "" {
+		args = append(args, referenceKind, referenceID)
+	}
+	add := func(column, value string) {
+		if value != "" {
+			args = append(args, value)
+			where += fmt.Sprintf(" AND %s=$%d", column, len(args))
+		}
+	}
+	add("gr.scene_key", sceneKey)
+	add("gr.business_id", businessID)
+	add("gr.created_by", createdBy)
+	if status != "" || result != "" {
+		args = append(args, s.driver.storedTime(now))
+		overdue := fmt.Sprintf("gr.status='OPEN' AND gr.deadline_at<=$%d", len(args))
+		// Each placeholder occurs once, including for positional-binding drivers.
+		if status != "" {
+			add("(CASE WHEN "+overdue+" THEN 'EXPIRED' ELSE gr.status END)", status)
+		}
+		if result != "" {
+			if status != "" {
+				args = append(args, s.driver.storedTime(now))
+				overdue = fmt.Sprintf("gr.status='OPEN' AND gr.deadline_at<=$%d", len(args))
+			}
+			add("(CASE WHEN "+overdue+" THEN 'UNKNOWN' ELSE gr.result_verdict END)", result)
+		}
+	}
+	where += " AND EXISTS (SELECT 1 FROM scene s WHERE s.workspace_id=gr.workspace_id AND s.project_id=gr.project_id AND s.scene_key=gr.scene_key AND s.deleted_at IS NULL)"
+	var total int64
+	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*)"+from+" WHERE "+where, args...).Scan(&total)
+	return total, runError(err)
+}
+
 // GetRunPolicyRevision returns the Spec content frozen when this Run was created.
 func (s *Runs) GetRunPolicyRevision(ctx context.Context, scope runapp.Scope, runID string) (spec.PolicyRevision, error) {
 	var revision spec.PolicyRevision

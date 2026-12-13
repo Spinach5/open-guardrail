@@ -185,6 +185,20 @@ func hashString(value string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// Count returns the filtered total independently of the current page cursor.
+func (s *Service) Count(ctx context.Context, scope Scope, scene, businessID, status, result, createdBy, referenceKind, referenceID string) (int64, error) {
+	if scope.SubmissionCredentialHash != "" {
+		return 0, ErrUnauthorized
+	}
+	if (referenceKind == "") != (referenceID == "") || (referenceKind != "" && !(resource.Reference{Kind: referenceKind, ID: referenceID}).Valid()) {
+		return 0, ErrInvalid
+	}
+	if result != "" && result != "PASS" && result != "BLOCKED" && result != "UNKNOWN" {
+		return 0, ErrInvalid
+	}
+	return s.repository.CountPolicyRuns(ctx, scope, scene, businessID, status, result, createdBy, referenceKind, referenceID, s.now().Unix())
+}
+
 func (s *Service) nowUnix() int64 { return s.now().Unix() }
 
 func (s *Service) Authenticate(ctx context.Context, id, token string) (Scope, error) {
