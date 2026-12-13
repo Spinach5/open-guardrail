@@ -81,7 +81,7 @@ func TestHTTP(t *testing.T) {
 		{"/api/v1alpha1/meta/capabilities", nil, 200, "v1alpha1"},
 		{"/", nil, 200, "OpenGuardrail"},
 		{"/runs.js", nil, 200, "Standalone management"},
-		{"/select-arrow.svg", nil, 200, "stroke=\"#5b625e\""},
+		{"/select-arrow.svg", nil, 200, "stroke=\"#71717a\""},
 		{"/favicon.svg", nil, 200, "fill: #F97316"},
 		{"/openapi.yaml", nil, 200, "openapi: 3.0.3"},
 		{"/not-found", nil, 404, "NOT_FOUND"},

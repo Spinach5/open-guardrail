@@ -19,17 +19,20 @@
 <main id="shell">
 <aside id="sidebar" hidden>
 <a class="brand" href="/" aria-label="OpenGuardrail"><svg class="brand-mark" viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="gr_ml_sh" x1="200" y1="145" x2="192" y2="174" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#000000" stop-opacity="0.28"/><stop offset="100%" stop-color="#000000" stop-opacity="0"/></linearGradient><clipPath id="gr_ml_cp"><path d="M 128 196 C 160 183 184 167 184 148 H 202 A 18 18 0 0 0 220 130 C 220 192 172 218 128 234 V 196 Z"/></clipPath></defs><path fill="#18181B" d="M 52 24 H 212 V 60 H 72 V 136 C 72 167 96 183 128 196 V 234 C 84 218 36 192 36 136 V 40 A 16 16 0 0 1 52 24 Z"/><path fill="#3F3F46" d="M 128 196 C 160 183 184 167 184 148 H 202 A 18 18 0 0 0 220 130 C 220 192 172 218 128 234 V 196 Z"/><path clip-path="url(#gr_ml_cp)" fill="url(#gr_ml_sh)" d="M 176 144 H 224 V 172 H 176 Z"/><path fill="#F97316" fill-rule="evenodd" d="M 202 148 H 180 L 144 112 H 202 A 18 18 0 0 1 202 148 Z M 209.5 130 A 7.5 7.5 0 1 0 194.5 130 A 7.5 7.5 0 1 0 209.5 130 Z"/><path fill="#18181B" d="M 94 112 H 128 L 164 148 H 130 Z"/></svg>OpenGuardrail</a>
+<div class="workspace-picker" data-i18n-aria-label="workspaceLabel" aria-label="Workspace">
+<div class="workspace-picker-head"><span data-i18n="workspaceLabel">Workspace</span><span id="workspace-id" class="workspace-id">default</span></div>
+<div class="workspace-badge-card"><span id="workspace-initial" class="workspace-initial" aria-hidden="true">D</span><span class="workspace-badge-name" data-i18n="defaultWorkspace">Default Workspace</span></div>
+</div>
 <p class="nav-caption" data-i18n="workspaceNav">WORKSPACE</p>
 <nav aria-label="Main">
 <button id="nav-scenes" class="nav-item" type="button" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span data-i18n="scenesTitle">Scenes and Policies</span></button>
 <button id="nav-runs" class="nav-item" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="7" cy="5" r="1"/><circle cx="7" cy="12" r="1"/><circle cx="7" cy="19" r="1"/></svg><span data-i18n="runsTitle">Runs</span></button>
-<button id="nav-audit" class="nav-item" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 12h8M8 17h5"/></svg><span data-i18n="auditTitle">Audit events</span></button>
 <button id="nav-settings" class="nav-item" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg><span data-i18n="serviceSettings">Service settings</span></button>
 </nav>
 <div class="sidebar-bottom"><span class="preview-badge" data-i18n="previewShort">DEVELOPMENT PREVIEW</span><a href="/openapi.yaml" data-i18n="apiReference">API reference ↗</a></div>
 </aside>
 <div class="workspace">
-<header class="topbar"><span class="topbar-name">OpenGuardrail <span class="muted">/</span> <span data-i18n="console">Console</span></span><div class="language-picker"><label for="language" data-i18n="language">Language</label><select id="language"><option value="zh-CN">简体中文</option><option value="en">English</option></select></div></header>
+<header class="topbar"><div class="topbar-left"><button id="toggle-sidebar" class="sidebar-toggle" type="button" aria-expanded="true" data-i18n-title="toggleSidebar" data-i18n-aria-label="toggleSidebar" title="Toggle sidebar" aria-label="Toggle sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button><span class="topbar-sep" aria-hidden="true"></span><span class="topbar-name"><span id="topbar-workspace" data-i18n="defaultWorkspace">Default Workspace</span> <span class="muted">/</span> <span data-i18n="console">Console</span></span></div><div class="language-picker"><label for="language" data-i18n="language">Language</label><select id="language"><option value="zh-CN">简体中文</option><option value="en">English</option></select></div></header>
 <div class="workspace-content">
 <p id="message" role="status" aria-live="polite" data-i18n="connecting">Connecting…</p>
 <section id="home" hidden>
@@ -90,6 +93,7 @@
 </fieldset>
 </div>
 <section id="audit-view" hidden>
+<button id="back-settings" class="text-button" type="button" data-i18n="backSettings">← Service settings</button>
 <div class="page-heading"><div><h1 data-i18n="auditTitle">Audit events</h1><p data-i18n="auditIntro">Inspect changes in this project. Export removes actor and resource identifiers and free-text details.</p></div><button id="export-audit" class="secondary" type="button" data-i18n="exportAudit">Export redacted page</button></div>
 <p id="audit-message" role="status" aria-live="polite"></p>
 <div id="audit-surface" class="surface" aria-busy="false"><form id="audit-filters" class="audit-filters"><label><span data-i18n="eventType">Event type</span><input id="audit-eventType" type="text" maxlength="512"></label><label><span data-i18n="actorId">Actor ID</span><input id="audit-actorId" type="text" maxlength="512"></label><label><span data-i18n="resourceType">Resource type</span><input id="audit-resourceType" type="text" maxlength="512"></label><label><span data-i18n="resourceId">Stored resource ID</span><input id="audit-resourceId" type="text" maxlength="512"></label><label><span data-i18n="auditFrom">From (inclusive)</span><input id="audit-from" type="datetime-local" step="1"></label><label><span data-i18n="auditTo">To (exclusive)</span><input id="audit-to" type="datetime-local" step="1"></label><button id="apply-audit" type="submit" data-i18n="applyFilters">Apply filters</button></form>
@@ -127,6 +131,7 @@
 <div class="page-heading"><div><p class="eyebrow" data-i18n="preferences">PREFERENCES</p><h1 data-i18n="serviceSettings">Service settings</h1><p data-i18n="serviceIntro">View service readiness and version.</p></div></div>
 <div class="surface account-overview"><div class="surface-heading"><h2 data-i18n="serviceOverview">Service</h2><button id="refresh" class="secondary" type="button" data-i18n="refresh">Refresh status</button></div>
 <dl><div><dt data-i18n="project">Project</dt><dd id="project">default</dd></div><div><dt data-i18n="readiness">Readiness</dt><dd id="status"></dd></div><div><dt data-i18n="version">Version</dt><dd id="version"></dd></div></dl></div>
+<div class="surface settings-audit-card"><div class="surface-heading"><h2 data-i18n="auditTitle">Audit events</h2><button id="nav-audit" class="secondary" type="button" data-i18n="openAudit">View audit events →</button></div><p class="settings-card-desc" data-i18n="auditIntro">Inspect changes in this project. Export removes actor and resource identifiers and free-text details.</p></div>
 </div>
 </section>
 </div></div>

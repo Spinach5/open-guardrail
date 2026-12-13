@@ -3,6 +3,11 @@ const translations = {
   "en": {
     "auditForbidden": "Audit access was denied by the service.",
     "auditTitle": "Audit events",
+    "openAudit": "View audit events →",
+    "backSettings": "← Service settings",
+    "workspaceLabel": "Workspace",
+    "defaultWorkspace": "Default Workspace",
+    "toggleSidebar": "Toggle sidebar",
     "auditIntro": "Inspect changes in this project. Export removes actor and resource identifiers and free-text details.",
     "exportAudit": "Export redacted page",
     "exportRunReport": "Export diagnostic report",
@@ -188,6 +193,11 @@ const translations = {
     "auditForbidden": "当前账号无审计查询权限，请使用管理员账号。",
     "auditTitle": "审计事件",
     "auditIntro": "查看当前项目的变更。导出会移除操作者、资源标识及自由文本详情。",
+    "openAudit": "查看审计事件 →",
+    "backSettings": "← 返回服务设置",
+    "workspaceLabel": "工作空间",
+    "defaultWorkspace": "默认工作空间",
+    "toggleSidebar": "展开 / 收起侧边栏",
     "exportAudit": "导出当前页（脱敏）",
     "exportRunReport": "导出排障报告",
     "eventType": "事件类型",
@@ -265,13 +275,13 @@ const translations = {
     "draftState": "未发布",
     "scenesTitle": "场景与策略",
     "scenesIntro": "为场景配置检查规则。编辑草稿不会改变当前生效版本。",
-    "runWorkspace": "RUN 历史",
+    "runWorkspace": "运行历史",
     "businessId": "业务编号",
     "businessIdHint": "精确匹配，最多 128 个 UTF-8 字节，例如发布单号或工单号。",
     "invalidBusinessID": "业务编号最多 128 个 UTF-8 字节，不能包含首尾空白或控制字符。",
-    "runsTitle": "Runs",
+    "runsTitle": "运行记录",
     "runsIntro": "查看不可变的 Guardrail 检查记录及其决策。",
-    "reloadRuns": "重新加载 Runs",
+    "reloadRuns": "刷新记录",
     "allStatuses": "全部状态",
     "allResults": "全部结论",
     "applicationLabel": "应用",
@@ -282,12 +292,12 @@ const translations = {
     "runRecordId": "ID",
     "resetFilters": "重置",
     "applyFilters": "应用筛选",
-    "noRunsTitle": "没有找到 Run",
-    "noRunsHint": "通过运行时 API 创建 Run，然后重新加载此页面。",
-    "runsLoading": "正在加载 Runs…",
-    "runsLoaded": "Runs 已加载。",
-    "runLoaded": "Run 已加载。",
-    "runRequestFailed": "Run 请求失败，请检查筛选条件和连接后重新加载。",
+    "noRunsTitle": "暂无运行记录",
+    "noRunsHint": "通过运行时 API 创建检查后，点击刷新查看记录。",
+    "runsLoading": "正在加载运行记录…",
+    "runsLoaded": "运行记录已加载。",
+    "runLoaded": "运行记录已加载。",
+    "runRequestFailed": "运行记录请求失败，请检查筛选条件和连接后重试。",
     "runId": "Run ID",
     "specVersion": "策略版本",
     "resultLabel": "结果",
@@ -303,7 +313,7 @@ const translations = {
     "runStatusExpired": "已过期",
     "previousPage": "上一页",
     "nextPage": "下一页",
-    "backRuns": "← 返回 Run 列表",
+    "backRuns": "← 返回运行记录",
     "runOverview": "概览",
     "changeSetLabel": "changeSet",
     "submissionLabel": "Submission",
@@ -392,6 +402,12 @@ function applyLanguage() {
   });
   document.querySelectorAll("[data-i18n-placeholder]").forEach(element => {
     element.placeholder = t(element.dataset.i18nPlaceholder);
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach(element => {
+    if (element.dataset.i18nTitle) element.title = t(element.dataset.i18nTitle);
+  });
+  document.querySelectorAll("[data-i18n-aria-label]").forEach(element => {
+    if (element.dataset.i18nAriaLabel) element.setAttribute?.("aria-label", t(element.dataset.i18nAriaLabel));
   });
   document.querySelector("#language").value = language;
   if (typeof window !== "undefined") window.RunUI?.refreshLanguage();
