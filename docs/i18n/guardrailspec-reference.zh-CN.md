@@ -10,9 +10,10 @@ GuardrailSpec 定义一类操作需要完成的检查及证据。它是一份 YA
 证明观测为真。执行工具需要在操作前核验权威决策、已接受的证据及当前操作。
 参见[核心概念](../concepts.md)和 [Run 与提交](../runs.md)。
 
-本文对应 `guardrail.open/v1alpha1`。当前版本接受的字段与约束以
-[OpenAPI 契约](../../api/openapi/openapi.yaml)和
-[Spec 校验代码](../../internal/domain/spec/document.go)为准。
+本文对应 `guardrail.open/v1alpha1`。
+[Spec JSON Schema](../../internal/domain/spec/guardrailspec.schema.json)定义结构约束；
+[Spec 校验代码](../../internal/domain/spec/document.go)还负责严格 YAML 解析、语义检查和内容规范化。
+[OpenAPI 契约](../../api/openapi/openapi.yaml)定义外围 HTTP API。
 
 ## 可直接使用的完整示例
 

@@ -12,6 +12,7 @@ github.com/ncruces/go-strftime|v1.0.0|runtime|MIT|allowed
 github.com/oapi-codegen/runtime|v1.7.0|runtime|Apache-2.0|allowed
 github.com/pressly/goose/v3|v3.28.0|runtime|MIT|allowed
 github.com/remyoudompheng/bigfft|v0.0.0-20230129092748-24d4a6f8daec|runtime|BSD-3-Clause|allowed
+github.com/santhosh-tekuri/jsonschema/v6|v6.0.3|runtime|Apache-2.0|allowed
 github.com/sethvargo/go-retry|v0.4.0|runtime|Apache-2.0|allowed
 github.com/spf13/cobra|v1.10.2|runtime|Apache-2.0|allowed
 github.com/spf13/pflag|v1.0.10|runtime|BSD-3-Clause|allowed

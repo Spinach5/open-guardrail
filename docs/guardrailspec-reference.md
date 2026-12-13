@@ -13,9 +13,11 @@ observation is true. The execution tool must verify the authoritative decision,
 accepted evidence and current operation before acting. See [core
 concepts](concepts.md) and [Runs and submissions](runs.md).
 
-This reference describes `guardrail.open/v1alpha1`. The [OpenAPI
-contract](../api/openapi/openapi.yaml) and [Spec validator](../internal/domain/spec/document.go)
-define the accepted fields and constraints for this checkout.
+This reference describes `guardrail.open/v1alpha1`. The
+[Spec JSON Schema](../internal/domain/spec/guardrailspec.schema.json) defines its
+structure; the [Spec validator](../internal/domain/spec/document.go) also enforces
+strict YAML and semantic rules and computes canonical content identity. The
+[OpenAPI contract](../api/openapi/openapi.yaml) defines the surrounding HTTP API.
 
 ## A complete example
 

@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:open-guardrail:guardrailspec:v1alpha1",
+  "title": "GuardrailSpec v1alpha1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": { "type": "string", "const": "guardrail.open/v1alpha1" },
+    "kind": { "type": "string", "const": "GuardrailSpec" },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/identifier" }
+      }
+    },
+    "spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "instructions", "checks"],
+      "properties": {
+        "description": { "$ref": "#/$defs/description" },
+        "instructions": { "$ref": "#/$defs/instructions" },
+        "validForSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "default": 3600
+        },
+        "checks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/check" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z]([a-z0-9-]{0,126}[a-z0-9])?$"
+    },
+    "description": { "type": "string", "minLength": 1, "maxLength": 1024 },
+    "instructions": { "type": "string", "minLength": 1, "maxLength": 8000 },
+    "criterion": { "type": "string", "minLength": 1, "maxLength": 2048 },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "displayName", "description", "instructions", "criteria", "evidenceRequirements"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "description": { "$ref": "#/$defs/description" },
+        "instructions": { "$ref": "#/$defs/instructions" },
+        "criteria": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pass", "block", "unknown"],
+          "properties": {
+            "pass": { "$ref": "#/$defs/criterion" },
+            "block": { "$ref": "#/$defs/criterion" },
+            "unknown": { "$ref": "#/$defs/criterion" }
+          }
+        },
+        "evidenceRequirements": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": { "$ref": "#/$defs/evidenceRequirement" }
+        }
+      }
+    },
+    "evidenceRequirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "appliesToVerdicts"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "description": { "$ref": "#/$defs/description" },
+        "appliesToVerdicts": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["PASS", "BLOCKED", "UNKNOWN"] }
+        }
+      }
+    }
+  }
+}

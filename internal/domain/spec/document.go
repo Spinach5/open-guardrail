@@ -110,22 +110,29 @@ func decodeYAML(raw string) (*yaml.Node, error) {
 // integers; all other scalar values are strings. No aliases, custom tags,
 // unknown fields, implicit scalar coercions or extra YAML documents are accepted.
 func Validate(raw string) (string, string, error) {
-	if _, err := decodeYAML(raw); err != nil {
+	root, err := decodeYAML(raw)
+	if err != nil {
+		return "", "", err
+	}
+	var value any
+	if root.Decode(&value) != nil {
+		return "", "", invalid("Spec contains unknown fields or incorrect field types")
+	}
+	structure, err := validateStructure(value)
+	if err != nil {
 		return "", "", err
 	}
 	var doc Document
-	decoder := yaml.NewDecoder(strings.NewReader(raw))
-	decoder.KnownFields(true)
-	if decoder.Decode(&doc) != nil {
+	if root.Decode(&doc) != nil {
 		return "", "", invalid("Spec contains unknown fields or incorrect field types")
 	}
-	if doc.APIVersion != "guardrail.open/v1alpha1" || doc.Kind != "GuardrailSpec" || !keyPattern.MatchString(doc.Metadata.Name) {
+	if structure.has("apiVersion") || structure.has("kind") || structure.has("metadata/name") {
 		return "", "", invalid("Expected apiVersion guardrail.open/v1alpha1, kind GuardrailSpec and a valid metadata.name")
 	}
-	if err := validateText(doc.Spec.Description, "spec.description", 1024); err != nil {
+	if err := structure.validateText(doc.Spec.Description, "spec.description", "spec/description", 1024); err != nil {
 		return "", "", err
 	}
-	if err := validateText(doc.Spec.Instructions, "spec.instructions", 8000); err != nil {
+	if err := structure.validateText(doc.Spec.Instructions, "spec.instructions", "spec/instructions", 8000); err != nil {
 		return "", "", err
 	}
 	if doc.Spec.ValidForSeconds == nil {
@@ -135,25 +142,26 @@ func Validate(raw string) (string, string, error) {
 	if err := validateValidity(*doc.Spec.ValidForSeconds); err != nil {
 		return "", "", err
 	}
-	if len(doc.Spec.Checks) == 0 || len(doc.Spec.Checks) > 20 {
+	if structure.has("spec/checks") {
 		return "", "", invalid("spec.checks must contain 1–20 checks")
 	}
 	ids := map[string]bool{}
 	for i, check := range doc.Spec.Checks {
-		if !keyPattern.MatchString(check.ID) || ids[check.ID] {
+		checkPath := fmt.Sprintf("spec/checks/%d", i)
+		if structure.has(checkPath+"/id") || ids[check.ID] {
 			return "", "", invalid(fmt.Sprintf("Check %d needs a unique valid id", i+1))
 		}
 		ids[check.ID] = true
-		if err := validateText(check.DisplayName, "check.displayName", 128); err != nil {
+		if err := structure.validateText(check.DisplayName, "check.displayName", checkPath+"/displayName", 128); err != nil {
 			return "", "", err
 		}
-		if err := validateText(check.Description, "check.description", 1024); err != nil {
+		if err := structure.validateText(check.Description, "check.description", checkPath+"/description", 1024); err != nil {
 			return "", "", err
 		}
-		if err := validateText(check.Instructions, "check.instructions", 8000); err != nil {
+		if err := structure.validateText(check.Instructions, "check.instructions", checkPath+"/instructions", 8000); err != nil {
 			return "", "", err
 		}
-		if check.Criteria == nil {
+		if structure.has(checkPath + "/criteria") {
 			return "", "", invalid(fmt.Sprintf("Check %d needs criteria", i+1))
 		}
 		for _, criterion := range []struct{ field, value string }{
@@ -161,33 +169,35 @@ func Validate(raw string) (string, string, error) {
 			{"block", check.Criteria.Block},
 			{"unknown", check.Criteria.Unknown},
 		} {
-			if err := validateText(criterion.value, "check.criteria."+criterion.field, 2048); err != nil {
+			if err := structure.validateText(criterion.value, "check.criteria."+criterion.field, checkPath+"/criteria/"+criterion.field, 2048); err != nil {
 				return "", "", err
 			}
 		}
-		if len(check.EvidenceRequirements) == 0 || len(check.EvidenceRequirements) > 20 {
+		if structure.has(checkPath + "/evidenceRequirements") {
 			return "", "", invalid(fmt.Sprintf("Check %d needs 1–20 evidence requirements", i+1))
 		}
 		evidenceIDs := map[string]bool{}
-		for _, req := range check.EvidenceRequirements {
-			if !keyPattern.MatchString(req.ID) || evidenceIDs[req.ID] {
+		for j, req := range check.EvidenceRequirements {
+			requirementPath := fmt.Sprintf("%s/evidenceRequirements/%d", checkPath, j)
+			if structure.has(requirementPath+"/id") || evidenceIDs[req.ID] {
 				return "", "", invalid(fmt.Sprintf("Check %d needs unique valid evidence ids", i+1))
 			}
 			evidenceIDs[req.ID] = true
-			if err := validateText(req.Description, "evidence.description", 1024); err != nil {
+			if err := structure.validateText(req.Description, "evidence.description", requirementPath+"/description", 1024); err != nil {
 				return "", "", err
 			}
-			if len(req.AppliesToVerdicts) == 0 {
+			if structure.has(requirementPath+"/appliesToVerdicts") && len(req.AppliesToVerdicts) == 0 {
 				return "", "", invalid("GuardrailSpec evidence requires appliesToVerdicts")
 			}
-			verdicts := map[string]bool{}
-			for _, v := range req.AppliesToVerdicts {
-				if (v != "PASS" && v != "BLOCKED" && v != "UNKNOWN") || verdicts[v] {
-					return "", "", invalid("Evidence appliesToVerdicts must contain unique PASS, BLOCKED or UNKNOWN values")
-				}
-				verdicts[v] = true
+			if structure.below(requirementPath + "/appliesToVerdicts") {
+				return "", "", invalid("Evidence appliesToVerdicts must contain unique PASS, BLOCKED or UNKNOWN values")
 			}
 		}
+	}
+	// Every structural violation must be accounted for above before producing
+	// an identity, including any constraints added to the schema in the future.
+	if len(structure) != 0 {
+		return "", "", invalid("Spec contains unknown fields or incorrect field types")
 	}
 	data, _ := json.Marshal(doc)
 	var tree any
@@ -200,13 +210,6 @@ func Validate(raw string) (string, string, error) {
 	sum := sha256.Sum256([]byte(canonical))
 	return canonical, hex.EncodeToString(sum[:]), nil
 }
-func validateText(value, path string, maxLength int) error {
-	if strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > maxLength {
-		return invalid(fmt.Sprintf("%s must be non-blank and at most %d characters", path, maxLength))
-	}
-	return nil
-}
-
 func validityIntegerPath(path []string) bool {
 	return len(path) == 2 && path[0] == "spec" && path[1] == "validForSeconds"
 }

@@ -80,7 +80,7 @@
 - One Agent plugin package serves pi and DeepSeek Harness, sharing the
   `scenarios/file-cleanup/` policy, tools, runtime and Skill. Versioned native/plugin
   bundles support checksum-verified installation and deterministic clean trials.
-- Go 1.27.4 is the build baseline. The native server and CLI need no Go runtime.
+- Go 1.27.5 is the build baseline. The native server and CLI need no Go runtime.
 - The first-use demo now runs a file cleanup task against a real local service
   and a controlled file tool. Its browser page shows actual Runs, accepted
   evidence and file effects. The predefined runner needs no model account.
