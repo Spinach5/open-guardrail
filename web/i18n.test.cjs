@@ -57,6 +57,14 @@ test("switching updates current status and persists only the language", () => {
   assert.equal(p.document.documentElement.lang, "zh-CN");
 });
 
+test("switching language translates an existing Run draft label", () => {
+  const p = page("en");
+  p.context.setText(p.elements[0], "runDraftRevision");
+  assert.equal(p.elements[0].textContent, "Draft");
+  p.selector.change({target: {value: "zh-CN"}});
+  assert.equal(p.elements[0].textContent, "草稿");
+});
+
 test("disabled storage does not prevent rendering or switching", () => {
   const p = page("zh-CN", null, true);
   p.selector.change({ target: { value: "en" } });

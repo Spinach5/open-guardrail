@@ -25,6 +25,7 @@ function page() {
   const submission = {id: run.finalSubmissionId, runId: run.id, submissionNo: 1, verdict: "PASS", summary: "Healthy", createdAt: 12, finishRun: true,
     snapshot: {checks: [{checkId: "readiness", verdict: "PASS", summary: "All replicas ready", evidence: [{requirementId: "health", observedAt: "2026-11-03T02:16:27Z", querySummary: "Read fixture", resultSummary: '{"readyReplicas":3}', reference: "fixture:healthy"}]}]}};
   const state = {submissions: {[submission.id]: submission}, evidenceResponse: null, historyResponse: null, pending: null, page: {items: [run], nextCursor: "next-page"}};
+  state.revision = {id: run.policyRevisionId, status: "PUBLISHED", revisionNumber: 1, yaml: "spec yaml", digest: run.specDigest};
   let ctx;
   const context = {
     document: {
@@ -44,7 +45,11 @@ function page() {
       if (url.includes('/submissions/') && state.evidenceResponse) return typeof state.evidenceResponse === 'function' ? state.evidenceResponse(url) : state.evidenceResponse;
       if (url.includes('/submissions?') && state.historyResponse) return state.historyResponse;
       if (state.pending) return state.pending;
-      const data = url.includes('/submissions?') ? (state.history || {items: Object.values(state.submissions).sort((a,b) => b.submissionNo-a.submissionNo).map(({snapshot,...metadata})=>metadata)}) : url.includes('/submissions/') ? state.submissions[url.split('/').at(-1)] : url.includes("/policy-revisions/") ? {id: "rev_1", revisionNumber: 1, yaml: "spec yaml", digest: run.specDigest} : url.includes("/runs/") ? run : state.page;
+      if (url.endsWith("/policy-revision") && state.revisionResponse) return state.revisionResponse();
+      const data = url.includes('/submissions?') ? (state.history || {items: Object.values(state.submissions).sort((a,b) => b.submissionNo-a.submissionNo).map(({snapshot,...metadata})=>metadata)})
+        : url.includes('/submissions/') ? state.submissions[url.split('/').at(-1)]
+        : url === "/runtime/v1alpha1/runs/" + run.id + "/policy-revision" ? state.revision
+        : url.includes("/runs/") ? run : state.page;
       return {ok: true, status: 200, json: async () => JSON.parse(JSON.stringify(data))};
     },
   };
@@ -130,8 +135,68 @@ test("detail renders stored JSON as text and returns to the list", async () => {
   assert.equal(p.elements.get("run-detail-id").textContent, p.run.id);
   assert.equal(p.elements.get("run-detail-change-set").textContent, JSON.stringify(p.run.changeSet, null, 2));
   assert.equal(p.elements.get("run-detail-spec-yaml").textContent, "spec yaml");
+  assert.equal(p.elements.get("run-detail-spec").textContent, "v1 · SHA-256: " + p.run.specDigest);
   p.elements.get("back-runs").handlers.click();
   assert.equal(p.elements.get("run-list-view").hidden, false);
+});
+
+test("a Run created from a draft displays its frozen YAML without a published version", async () => {
+  const p = page();
+  p.state.revision = {id: p.run.policyRevisionId, status: "DRAFT", yaml: "original draft", digest: p.run.specDigest};
+  p.ctx.window.RunUI.setAvailable(true);
+  assert.equal(await p.ctx.window.RunUI.open(p.run.id), true);
+  assert.ok(p.calls.includes("/runtime/v1alpha1/runs/" + p.run.id + "/policy-revision"));
+  assert.ok(!p.calls.some(url => url.includes("/policy-revisions/")));
+  assert.equal(p.elements.get("run-detail-spec-yaml").textContent, "original draft");
+  const [label, identity] = p.elements.get("run-detail-spec").children;
+  assert.equal(label.dataset.i18n, "runDraftRevision");
+  assert.equal(identity, " · rev_1 · SHA-256: " + p.run.specDigest);
+});
+
+function assertDetailFailed(p) {
+  assert.equal(p.elements.get("run-detail-content").hidden, true);
+  assert.equal(p.elements.get("export-run-report").hidden, true);
+  assert.equal(p.elements.get("run-detail-message").textContent, "runDetailFailed");
+}
+
+test("invalid Run identity or missing Spec fields stop before the Revision request", async () => {
+  for (const invalid of [{id: "run_other"}, {policyRevisionId: undefined}, {specDigest: undefined}]) {
+    const p = page();
+    const id = p.run.id;
+    Object.assign(p.run, invalid);
+    p.ctx.window.RunUI.setAvailable(true);
+    assert.equal(await p.ctx.window.RunUI.open(id), false);
+    assert.deepEqual(p.calls, ["/api/v1alpha1/runs/" + id]);
+    assertDetailFailed(p);
+  }
+});
+
+test("failed frozen Revision reads hide the decision and report until retry succeeds", async () => {
+  for (const failure of [
+    () => ({ok: false, status: 404, json: async () => ({})}),
+    () => { throw new TypeError("network error"); },
+  ]) {
+    const p = page();
+    p.ctx.window.RunUI.setAvailable(true);
+    p.state.revisionResponse = failure;
+    assert.equal(await p.ctx.window.RunUI.open(p.run.id), false);
+    assert.equal(p.calls.at(-1), "/runtime/v1alpha1/runs/" + p.run.id + "/policy-revision");
+    assertDetailFailed(p);
+    p.state.revisionResponse = null;
+    assert.equal(await p.elements.get("refresh-run").onclick(), true);
+    assert.equal(p.elements.get("run-detail-content").hidden, false);
+    assert.equal(p.elements.get("export-run-report").hidden, false);
+  }
+});
+
+test("a mismatched frozen Revision cannot expose the decision or report", async () => {
+  for (const mismatch of [{id: "rev_other"}, {digest: "b".repeat(64)}]) {
+    const p = page();
+    Object.assign(p.state.revision, mismatch);
+    p.ctx.window.RunUI.setAvailable(true);
+    assert.equal(await p.ctx.window.RunUI.open(p.run.id), false);
+    assertDetailFailed(p);
+  }
 });
 
 test("late list responses cannot restore Run data after logout", async () => {
