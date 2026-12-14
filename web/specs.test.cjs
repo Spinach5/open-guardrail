@@ -34,7 +34,7 @@ function page() {
     message: elements.get("message"),
     show(name) { if (name === "login") ctx.window.SpecUI.setAvailable(false); },
     FormData: class { constructor(form) { return Object.entries(form.values || {}); } },
-    AbortSignal, TextEncoder, Date, crypto: {randomUUID: () => "operation-1"},
+    AbortSignal, TextEncoder, Date, crypto: {randomUUID: require("node:crypto").randomUUID},
     fetch: async (url, opts) => {
       calls.push({url, ...opts});
       if (state.pending && (!state.pendingUrl || state.pendingUrl === url)) return state.pending;
@@ -78,6 +78,90 @@ function page() {
   vm.runInContext(source, ctx);
   return {ctx, elements, state, calls};
 }
+test("initialization retries reuse the key only for the same target and body", async () => {
+  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const form = p.elements.get("scene-create-form"), keys = [];
+  const fetch = p.ctx.fetch;
+  p.ctx.fetch = async (url, opts) => {
+    if (!url.endsWith(":initialize")) return fetch(url, opts);
+    keys.push(opts.headers["Idempotency-Key"]);
+    throw Error("response lost");
+  };
+  for (const [key, yaml] of [["a", "one"], ["a", "one"], ["a", "two"], ["b", "two"]]) {
+    form.values = {key, name: "Example", defaultPolicyName: "default", yaml};
+    await form.handlers.submit({currentTarget: form, preventDefault() {}});
+  }
+  assert.ok(keys[0]); assert.equal(keys[0], keys[1]);
+  assert.equal(new Set(keys).size, 3);
+});
+
+test("lost publication response replays the original operation", async () => {
+  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const fetch = p.ctx.fetch, keys = [];
+  let accepted;
+  p.ctx.fetch = async (url, opts) => {
+    if (!url.endsWith("/draft:publish")) return fetch(url, opts);
+    keys.push(opts.headers["Idempotency-Key"]);
+    if (accepted) return accepted;
+    accepted = await fetch(url, opts);
+    throw Error("response lost");
+  };
+  const publish = p.elements.get("publish-spec").handlers.click;
+  await publish(); await publish();
+  assert.ok(keys[0]); assert.equal(keys[0], keys[1]);
+  assert.equal(p.state.history.length, 1);
+  assert.equal(p.state.policy.activeRevisionId, "rev_draft");
+});
+
+test("saving changed YAML starts a different publication operation", async () => {
+  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const fetch = p.ctx.fetch, keys = [];
+  p.ctx.fetch = async (url, opts) => {
+    if (!url.endsWith("/draft:publish")) return fetch(url, opts);
+    keys.push(opts.headers["Idempotency-Key"]);
+    throw Error("timeout");
+  };
+  await p.elements.get("publish-spec").handlers.click();
+  p.elements.get("spec-yaml").value = "new yaml";
+  await p.elements.get("save-spec").handlers.click();
+  await p.elements.get("publish-spec").handlers.click();
+  assert.equal(new Set(keys).size, 2);
+});
+
+test("activation retry reconciles a lost response, a failed write or a concurrent edit", async () => {
+  for (const mode of ["lost", "failed", "concurrent"]) {
+    const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+    const fetch = p.ctx.fetch;
+    let puts = 0;
+    p.ctx.fetch = async (url, opts) => {
+      if (url.endsWith("/active-revision") && ++puts === 1) {
+        if (mode === "lost") await fetch(url, opts);
+        throw Error("connection closed");
+      }
+      return fetch(url, opts);
+    };
+    const publish = p.elements.get("publish-spec").handlers.click;
+    await publish();
+    if (mode === "concurrent") p.state.policy.activeRevisionId = "other";
+    await publish();
+    assert.equal(p.calls.filter(c => c.url.endsWith("/draft:publish")).length, 1);
+    assert.equal(puts, mode === "failed" ? 2 : 1);
+    assert.equal(p.state.policy.activeRevisionId, mode === "concurrent" ? "other" : "rev_draft");
+    if (mode === "concurrent") assert.equal(p.elements.get("spec-message").textContent, "specActivationConflict");
+  }
+});
+
+test("a conflict during activation explains how to recover the published version", async () => {
+  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const fetch = p.ctx.fetch;
+  p.ctx.fetch = (url, opts) => url.endsWith("/active-revision")
+    ? {ok: false, status: 409, json: async () => ({message: "conflict"})}
+    : fetch(url, opts);
+  await p.elements.get("publish-spec").handlers.click();
+  assert.equal(p.state.history.length, 1);
+  assert.equal(p.state.policy.activeRevisionId, null);
+  assert.equal(p.elements.get("spec-message").textContent, "specActivationConflict");
+});
 test("draft edits disable publication; save and publish preserve history", async () => {
   const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
   const input = p.elements.get("spec-yaml");

@@ -5,6 +5,11 @@
   let editing = false, activeRevision = null, previewFailed = false;
   let revisionBefore = 0, revisionNext = null, revisionPrevious = [];
   let policies = [], createOperation = null;
+  let initialization = null, publication = null;
+  function operation(previous, ...inputs) {
+    const fingerprint = JSON.stringify(inputs);
+    return previous?.fingerprint === fingerprint ? previous : {fingerprint, key: crypto.randomUUID()};
+  }
   const formatTime = value => new Intl.DateTimeFormat(
     document.documentElement.lang || undefined,
     {dateStyle: "medium", timeStyle: "medium"},
@@ -217,6 +222,7 @@
     setAvailable(value) {
       if (available === value) return;
       available = value; generation++; busy = false;
+      initialization = publication = null;
       revisionBefore = 0; revisionNext = null; revisionPrevious = [];
       scene = null; policy = null; draft = null; revisions = [];
       policies=[];createOperation=null;el("policy-select").replaceChildren();el("spec-create-form").reset();
@@ -240,8 +246,12 @@
     if (!mayDiscard()) return;
     const data = Object.fromEntries(new FormData(event.currentTarget));
     return action(async current => {
-      const created = await request("/api/v1alpha1/scenes/" + encodeURIComponent(data.key) + ":initialize", "POST", {name: data.name, defaultPolicyName: data.defaultPolicyName, yaml: data.yaml}, crypto.randomUUID());
+      const url = "/api/v1alpha1/scenes/" + encodeURIComponent(data.key) + ":initialize";
+      const body = {name: data.name, defaultPolicyName: data.defaultPolicyName, yaml: data.yaml};
+      initialization = operation(initialization, url, body);
+      const created = await request(url, "POST", body, initialization.key);
       if (current !== generation) return;
+      initialization = null;
       el("scene-create-form").reset();
       await reload(current, created.scene.key);
       if (current === generation) { window.ConsoleUI?.created(created.scene.key); notice("sceneCreated"); }
@@ -257,8 +267,7 @@
     const data=Object.fromEntries(new FormData(event.currentTarget));
     return action(async current=>{
       const body={name:data.name};
-      const fingerprint=scene.key+JSON.stringify(body);
-      if(createOperation?.fingerprint!==fingerprint)createOperation={fingerprint,key:crypto.randomUUID()};
+      createOperation = operation(createOperation, scene.key, body);
       const created=await request("/api/v1alpha1/scenes/"+encodeURIComponent(scene.key)+"/policies","POST",body,createOperation.key);
       if(current!==generation)return;
       createOperation=null;el("spec-create-form").reset();el("spec-create-panel").open=false;
@@ -326,12 +335,33 @@
     if (dirty()) { notice("saveSpecFirst"); return; }
     if (!window.confirm(t("confirmSpecPublish"))) return;
     return action(async current => {
-      const key = scene.key, currentPolicy = policy, reviewedYaml = draft.yaml;
-      const revision = await request(path("/draft:publish"), "POST", {yaml: reviewedYaml}, crypto.randomUUID());
-      await request(path("/active-revision"), "PUT", {policyRevisionId: revision.id, expectedActiveRevisionId: currentPolicy.activeRevisionId});
+      const key = scene.key, base = path(""), expected = policy.activeRevisionId;
+      const body = {yaml: draft.yaml};
+      publication = operation(publication, base, draft.id, body, expected);
+      const attempt = publication;
+      if (!attempt.revisionId) {
+        const revision = await request(base + "/draft:publish", "POST", body, attempt.key);
+        if (current !== generation) return;
+        attempt.revisionId = revision.id;
+      }
+      // An activation response can be lost after the policy has already changed.
+      const latest = await request(base);
+      if (current !== generation) return;
+      if (latest.activeRevisionId !== attempt.revisionId) {
+        if (latest.activeRevisionId !== expected) return notice("specActivationConflict");
+        try {
+          await request(base + "/active-revision", "PUT", {
+            policyRevisionId: attempt.revisionId, expectedActiveRevisionId: expected,
+          });
+        } catch (error) {
+          if (error.status !== 409) throw error;
+          if (current === generation) notice("specActivationConflict");
+          return;
+        }
+      }
       if (current !== generation) return;
       await openScene(key, current);
-      if (current === generation) notice("specPublished");
+      if (current === generation) { publication = null; notice("specPublished"); }
     });
   });
   el("revision-select").addEventListener("change", () => action(current => renderRevision(current)));
