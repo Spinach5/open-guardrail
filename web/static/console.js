@@ -4,6 +4,14 @@
   const dialog = el("create-scene-dialog");
   let available = false, busy = false, scenes = [];
 
+  function toggleSidebar() {
+    if (window.matchMedia?.("(max-width: 700px)").matches) return;
+    const shell = el("shell"), btn = el("toggle-sidebar");
+    if (!shell) return;
+    const collapsed = shell.classList.toggle("sidebar-collapsed");
+    if (btn) btn.setAttribute("aria-expanded", String(!collapsed));
+  }
+
   function navigate(view) {
     if (view !== "runs") window.RunUI?.leave();
     window.scrollTo({top: 0});
@@ -12,7 +20,7 @@
     el("settings-view").hidden = view !== "settings";
     el("runs-view").hidden = view !== "runs";
     el("scenes").hidden = view !== "scenes";
-    for (const [id, selected] of [["nav-audit", view === "audit"], ["nav-scenes", view === "scenes"], ["nav-runs", view === "runs"], ["nav-settings", view === "settings"]]) {
+    for (const [id, selected] of [["nav-scenes", view === "scenes"], ["nav-runs", view === "runs"], ["nav-settings", view === "settings" || view === "audit"]]) {
       if (selected) el(id).setAttribute("aria-current", "page");
       else el(id).removeAttribute("aria-current");
     }
@@ -146,6 +154,7 @@
   el("nav-audit").addEventListener("click", () => go("audit"));
   el("nav-settings").addEventListener("click", () => go("settings"));
   el("back-scenes").addEventListener("click", () => go("scenes"));
+  if (el("back-settings")) el("back-settings").addEventListener("click", () => go("settings"));
   for (const id of ["new-scene", "empty-create"]) el(id).addEventListener("click", openCreate);
   for (const id of ["close-create", "cancel-create"]) el(id).addEventListener("click", closeCreate);
   dialog.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
@@ -159,4 +168,14 @@
     });
   }
   window.addEventListener("hashchange", route);
+  const sidebarBtn = el("toggle-sidebar");
+  if (sidebarBtn) sidebarBtn.addEventListener("click", toggleSidebar);
+  if (typeof document.addEventListener === "function") {
+    document.addEventListener("keydown", event => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "b") return;
+      if (event.target?.closest?.("input, textarea, select, [contenteditable]")) return;
+      event.preventDefault();
+      toggleSidebar();
+    });
+  }
 })();

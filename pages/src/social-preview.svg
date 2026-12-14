@@ -6,7 +6,7 @@
     </linearGradient>
     <clipPath id="gr_sp_cp"><path d="M 128 196 C 160 183 184 167 184 148 H 202 A 18 18 0 0 0 220 130 C 220 192 172 218 128 234 V 196 Z"/></clipPath>
   </defs>
-  <rect width="1200" height="630" fill="#080c0a"/>
+  <rect width="1200" height="630" fill="#09090b"/>
   <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
     <g transform="translate(80 62) scale(0.165)">
       <path fill="#F4F4F5" d="M 52 24 H 212 V 60 H 72 V 136 C 72 167 96 183 128 196 V 234 C 84 218 36 192 36 136 V 40 A 16 16 0 0 1 52 24 Z"/>
@@ -15,18 +15,18 @@
       <path fill="#FB923C" fill-rule="evenodd" d="M 202 148 H 180 L 144 112 H 202 A 18 18 0 0 1 202 148 Z M 209.5 130 A 7.5 7.5 0 1 0 194.5 130 A 7.5 7.5 0 1 0 209.5 130 Z"/>
       <path fill="#F4F4F5" d="M 94 112 H 128 L 164 148 H 130 Z"/>
     </g>
-    <text x="132" y="94" fill="#f0f5f1" font-size="30" font-weight="600">OpenGuardrail</text>
-    <text x="84" y="260" fill="#f0f5f1" font-size="70" font-weight="650" letter-spacing="-3">Let agents act.</text>
-    <text x="84" y="344" fill="#94efb9" font-size="70" font-weight="650" letter-spacing="-3">With evidence.</text>
-    <text x="88" y="413" fill="#9caaa1" font-size="23">Policy → Evidence → Decision → Tool verification</text>
-    <rect x="850" y="194" width="266" height="242" rx="18" fill="#111a15" stroke="#3b5945"/>
-    <text x="880" y="244" fill="#9caaa1" font-size="16">RECORDED DECISION</text>
-    <path d="M880 271h206" stroke="#253129"/>
-    <circle cx="890" cy="316" r="7" fill="#94efb9"/>
-    <text x="913" y="330" fill="#94efb9" font-size="44" font-family="monospace">ALLOW</text>
-    <text x="880" y="390" fill="#9caaa1" font-size="16">Evidence before action.</text>
-    <path d="M84 518h1032" stroke="#253129"/>
-    <text x="84" y="566" fill="#9caaa1" font-size="18">OPEN SOURCE · APACHE 2.0</text>
-    <text x="1116" y="566" text-anchor="end" fill="#94efb9" font-size="18">github.com/alibaba/open-guardrail</text>
+    <text x="132" y="94" fill="#fafafa" font-size="30" font-weight="600">OpenGuardrail</text>
+    <text x="84" y="260" fill="#fafafa" font-size="70" font-weight="650" letter-spacing="-3">Let agents act.</text>
+    <text x="84" y="344" fill="#fb923c" font-size="70" font-weight="650" letter-spacing="-3">With evidence.</text>
+    <text x="88" y="413" fill="#a1a1aa" font-size="23">Policy → Evidence → Decision → Tool verification</text>
+    <rect x="850" y="194" width="266" height="242" rx="18" fill="#111114" stroke="#3f3f46"/>
+    <text x="880" y="244" fill="#a1a1aa" font-size="16">RECORDED DECISION</text>
+    <path d="M880 271h206" stroke="#27272a"/>
+    <circle cx="890" cy="316" r="7" fill="#4ade80"/>
+    <text x="913" y="330" fill="#4ade80" font-size="44" font-family="monospace">ALLOW</text>
+    <text x="880" y="390" fill="#a1a1aa" font-size="16">Evidence before action.</text>
+    <path d="M84 518h1032" stroke="#27272a"/>
+    <text x="84" y="566" fill="#a1a1aa" font-size="18">OPEN SOURCE · APACHE 2.0</text>
+    <text x="1116" y="566" text-anchor="end" fill="#fb923c" font-size="18">github.com/alibaba/open-guardrail</text>
   </g>
 </svg>
