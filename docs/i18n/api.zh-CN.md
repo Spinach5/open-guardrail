@@ -27,7 +27,11 @@ guardrailctl --server https://guardrail.example.com version
 
 CLI 也接受 `OPEN_GUARDRAIL_URL` 和 `OPEN_GUARDRAIL_TOKEN`。它使用根据已发布 OpenAPI 契约生成的客户端；管理命令在发送凭据或改变状态前，验证服务端的 API / CLI 兼容窗口。稳定的自动化退出码见 [CLI 指南](../../cmd/guardrailctl/README.md)。
 
-诊断命令仅在 HTTPS 上传递可选令牌，且从不跟随重定向；公开诊断端点不要求令牌。身份和 Run 命令使用显式凭据文件，仅对字面回环 IP 地址允许明文 HTTP。每个 HTTP 响应都包含服务端生成的 `X-Trace-ID`，错误响应以 `traceId` 重复该值，便于运维关联 CLI 失败，不暴露数据库或凭据细节。
+诊断命令仅在 HTTPS 上传递可选令牌，且从不跟随重定向；公开诊断端点不要求令牌。
+
+独立部署下，`guardrailctl run get <runId>` 无需提交凭据。`run create` 通过 `--credential-file` 保存新凭据，`run submission create` 通过同一参数读取凭据。提交评估时，只有直接使用回环 IP 地址才允许明文 HTTP。详见[凭据管理](access.zh-CN.md)。
+
+每个 HTTP 响应都包含服务端生成的 `X-Trace-ID`，错误响应以 `traceId` 重复该值，便于运维关联 CLI 失败，不暴露数据库或凭据细节。
 
 ## 当前端点摘要
 

@@ -36,7 +36,13 @@ verify the server's API/CLI compatibility window before sending credentials or
 changing state. Stable automation exit codes are documented in the
 [CLI guide](../cmd/guardrailctl/README.md).
 Diagnostic commands only attach the optional token over HTTPS and never follow
-redirects; the public diagnostic endpoints do not require it. Run submission uses a private credential file and allows plain HTTP only for literal loopback addresses.
+redirects. Public diagnostics do not require a token.
+
+In standalone mode, `guardrailctl run get <runId>` needs no submission credential.
+Use `--credential-file` with `run create` to save the new credential and with
+`run submission create` to read it. Submission permits plain HTTP only for
+literal loopback IP addresses. See [credential handling](access.md).
+
 Every HTTP response includes a server-generated `X-Trace-ID`. Error responses
 repeat that value as `traceId` so operators can correlate a CLI failure without
 exposing database or credential details.
