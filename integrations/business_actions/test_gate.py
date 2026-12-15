@@ -20,9 +20,12 @@ class BusinessActionGateTest(unittest.TestCase):
         self.execute = mock.Mock(return_value={"providerId": "message-42"})
 
     def invoke(self, run=None, side_effect=None):
-        response = subprocess.CompletedProcess([], 0, json.dumps(self.run if run is None else run), "")
-        with mock.patch.object(gate.subprocess, "run", return_value=response,
-                               side_effect=side_effect) as command:
+        def read_run(argv, **kwargs):
+            # The CLI defaults to a human-readable table.
+            output = json.dumps(self.run if run is None else run) if argv[1:3] == ["--format", "json"] else "id  run_test\n"
+            return subprocess.CompletedProcess(argv, 0, output, "")
+
+        with mock.patch.object(gate.subprocess, "run", side_effect=side_effect or read_run) as command:
             with mock.patch.object(gate.time, "time", return_value=1000):
                 result = gate.execute_with_run("guardrailctl", "https://guardrail.example.test",
                                                "run_test", "outbound-comms", self.payload,
@@ -48,7 +51,7 @@ class BusinessActionGateTest(unittest.TestCase):
         self.execute.assert_called_once_with(self.payload)
         self.assertIsNot(self.execute.call_args.args[0], self.payload)
         command.assert_called_once_with(
-            ["guardrailctl", "run", "get", "--server", "https://guardrail.example.test", "run_test"],
+            ["guardrailctl", "--format", "json", "run", "get", "--server", "https://guardrail.example.test", "run_test"],
             capture_output=True, text=True, encoding="utf-8", check=True, timeout=30,
         )
 
@@ -83,7 +86,7 @@ class BusinessActionGateTest(unittest.TestCase):
             with self.subTest(error=error):
                 with self.assertRaises(gate.GateDenied):
                     self.invoke(side_effect=error)
-        for output in ("not JSON", ""):
+        for output in ("id  run_test\ndecision  ALLOW\n", "not JSON", ""):
             response = subprocess.CompletedProcess([], 0, output, "")
             with mock.patch.object(gate.subprocess, "run", return_value=response):
                 with self.assertRaises(gate.GateDenied):
