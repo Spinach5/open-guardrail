@@ -212,6 +212,11 @@ job's `run-id`, and independently configured `server`, `scene`,
 `deployment-environment` and `business-id`. Do not pass `spec-file` or
 `assessment-command` to verification. See the complete example workflow.
 
+Require a successful step and `decision == 'ALLOW'` before deployment.
+Use `run-decision` and `result` for diagnostics only. For example, an expired
+Run can still report `run-decision=ALLOW` and `result=PASS` while verification
+fails with `decision=DENY`. Treat missing outputs as a failed verification.
+
 All verification requires FINISHED / PASS / ALLOW and an unexpired
 `decisionExpiresAt`. It also compares Run ID, Scene, exact expected ChangeSet and
 optional business ID. The default ChangeSet includes repository, workflow run,

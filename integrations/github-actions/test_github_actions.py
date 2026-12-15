@@ -87,7 +87,7 @@ class GitHubActionsAssetsTest(unittest.TestCase):
         for required_input in ("mode", "server", "scene", "run-id", "business-id"):
             self.assertIn(required_input, input_names)
         self.assertNotIn("project-key-json", input_names)
-        for required_output in ("run-id", "decision", "result", "submission-credential-file"):
+        for required_output in ("run-id", "decision", "run-decision", "result", "submission-credential-file"):
             self.assertIn(required_output, output_names)
         self.assertEqual(action_command(), 'bash "$GITHUB_ACTION_PATH/gate.sh"')
         for name in input_names:
@@ -96,7 +96,7 @@ class GitHubActionsAssetsTest(unittest.TestCase):
         for removed_flag in ("--key-file", "--token-file", "--run-id"):
             self.assertNotIn(removed_flag, script)
         self.assertIn("--credential-file", script)
-        self.assertIn('"$decision" != "ALLOW"', script)
+        self.assertIn('"$run_decision" != "ALLOW"', script)
         self.assertIn('"$result" != "PASS"', script)
         self.assertIn('"$status" != "FINISHED"', script)
 
@@ -471,6 +471,7 @@ class GitHubActionsScriptExecutionTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(outputs["run-id"], "run_456")
         self.assertEqual(outputs["decision"], "ALLOW")
+        self.assertEqual(outputs["run-decision"], "ALLOW")
         self.assertEqual(outputs["result"], "PASS")
         self.assertEqual(calls, [["run", "wait", "--server", "http://127.0.0.1:8080", "--timeout", "2m", "run_456"]])
 
@@ -502,15 +503,24 @@ class GitHubActionsScriptExecutionTest(unittest.TestCase):
             {"id": "run_2", "status": "FINISHED", "result": "PASS", "decision": "ALLOW", "decisionExpiresAt": now - 10},
             {"id": "run_3", "status": "FINISHED", "result": "PASS", "decision": "ALLOW"},
             {"id": "run_4", "status": "FINISHED", "result": "PASS", "decision": "ALLOW", "decisionExpiresAt": 10**100},
+            {"id": "run_5", "status": "FINISHED", "result": "PASS", "decision": "ALLOW", "decisionExpiresAt": str(now + 600)},
+            {"id": "run_6", "status": "OPEN", "result": "PASS", "decision": "ALLOW", "decisionExpiresAt": now + 600},
         ]
         for payload in cases:
             payload.update(sceneKey="release-gate", changeSet=WORKFLOW_CONTEXT)
-            proc, _, calls, _ = self._run_action(
+            proc, outputs, calls, _ = self._run_action(
                 "verify",
                 {"get": payload},
                 extra_env={"OG_RUN_ID": payload["id"]},
             )
             self.assertNotEqual(proc.returncode, 0, f"expected failure for {payload}")
+            self.assertEqual(outputs["decision"], "DENY")
+            self.assertEqual(outputs["run-decision"], payload["decision"])
+            self.assertEqual(outputs["result"], payload["result"])
+            if payload["id"] == "run_3":
+                self.assertIn("decisionExpiresAt=missing", proc.stdout)
+            if payload["id"] == "run_5":
+                self.assertIn("decisionExpiresAt=invalid-type", proc.stdout)
             self.assertEqual(calls[0], ["run", "get", "--server", "http://127.0.0.1:8080", payload["id"]])
 
     def test_verify_matches_trusted_deployment_identity(self):

@@ -176,20 +176,26 @@ if ! printf '%s' "$run_json" | jq -e \
 fi
 
 status=$(printf '%s' "$run_json" | jq -r '.status // empty')
-decision=$(printf '%s' "$run_json" | jq -r '.decision // "DENY"')
-result=$(printf '%s' "$run_json" | jq -r '.result // "UNKNOWN"')
-expires_at=$(printf '%s' "$run_json" | jq -r '.decisionExpiresAt // empty')
+run_decision=$(printf '%s' "$run_json" | jq -r 'if .decision == "ALLOW" then "ALLOW" else "DENY" end')
+result=$(printf '%s' "$run_json" | jq -r 'if .result == "PASS" or .result == "BLOCKED" then .result else "UNKNOWN" end')
+expires_at=$(printf '%s' "$run_json" | jq -r '
+  if (has("decisionExpiresAt") | not) then "missing"
+  elif (.decisionExpiresAt | type) != "number" then "invalid-type"
+  else .decisionExpiresAt end')
 now_epoch=$(date +%s)
 
-echo "decision=$decision" >> "$GITHUB_OUTPUT"
+echo "run-decision=$run_decision" >> "$GITHUB_OUTPUT"
 echo "result=$result" >> "$GITHUB_OUTPUT"
 
-if [ "$status" != "FINISHED" ] || [ "$result" != "PASS" ] || [ "$decision" != "ALLOW" ]; then
-  echo "::error::OpenGuardrail blocked deployment (runId=$OG_RUN_ID, status=$status, result=$result, decision=$decision)"
+if [ "$status" != "FINISHED" ] || [ "$result" != "PASS" ] || [ "$run_decision" != "ALLOW" ]; then
+  echo "decision=DENY" >> "$GITHUB_OUTPUT"
+  echo "::error::OpenGuardrail blocked deployment (runId=$OG_RUN_ID, status=$status, result=$result, run-decision=$run_decision)"
   exit 1
 fi
 if ! [[ "$expires_at" =~ ^[0-9]+$ ]] || ! [ "$expires_at" -gt "$now_epoch" ]; then
-  echo "::error::OpenGuardrail ALLOW decision is missing or expired (runId=$OG_RUN_ID, decisionExpiresAt=${expires_at:-missing})"
+  echo "decision=DENY" >> "$GITHUB_OUTPUT"
+  echo "::error::OpenGuardrail ALLOW decision has missing, invalid or expired validity (runId=$OG_RUN_ID, decisionExpiresAt=$expires_at)"
   exit 1
 fi
 echo "OpenGuardrail verified ALLOW (runId=$OG_RUN_ID, result=$result)"
+echo "decision=ALLOW" >> "$GITHUB_OUTPUT"
