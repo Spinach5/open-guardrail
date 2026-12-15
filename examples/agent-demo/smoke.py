@@ -68,7 +68,7 @@ def options(argv=None):
     args = parser.parse_args(argv)
     if sys.version_info < (3, 9):
         parser.error("Python 3.9+ is required. Use a newer Python, or run the native "
-                     "binaries with the manual walkthrough in docs/getting-started.md.")
+                     "binaries with the manual walkthrough in docs/run-walkthrough.md.")
     return args
 
 

@@ -2,6 +2,7 @@
 export const docs = [
   ['overview', 'docs/product-overview.md', 'Product overview', '产品介绍', 0, 'docs/i18n/product-overview.zh-CN.md'],
   ['getting-started', 'docs/getting-started.md', 'Getting started', '快速开始', 0, 'docs/i18n/getting-started.zh-CN.md'],
+  ['run-walkthrough', 'docs/run-walkthrough.md', 'CLI walkthrough', '命令行教程', 0, 'docs/i18n/run-walkthrough.zh-CN.md'],
   ['native-install', 'docs/native-install.md', 'Native installation', '下载安装', 0, 'docs/i18n/native-install.zh-CN.md'],
   ['plugin-trial', 'docs/plugin-trial.md', 'Agent plugin', 'Agent 插件', 0, 'docs/plugin-trial.zh-CN.md'],
   ['concepts', 'docs/concepts.md', 'Core concepts', '核心概念', 0, 'docs/i18n/concepts.zh-CN.md'],
