@@ -9,24 +9,16 @@ from pathlib import Path
 import stat
 import subprocess
 import sys
-import tempfile
 import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from integrations.recovery_agent import gate
+from integrations.recovery_agent.handoff import child_env, decrypt_handoff, show_handoff, submit_handoff
 
 
 MAX_RESPONSE_BYTES = 1 << 20
-
-
-def child_env(**updates):
-    environment = {key: value for key, value in os.environ.items()
-                   if key not in ("JENKINS_API_TOKEN", "GUARDRAIL_KEY_FILE",
-                                  "OPEN_GUARDRAIL_SESSION_FILE")}
-    environment.update(updates)
-    return environment
 
 
 def safe_origin(url):
@@ -105,9 +97,8 @@ def start(args):
 
 def receive(args):
     work = Path(args.work_dir).resolve()
-    handoff = work / "handoff.json"
-    if handoff.exists():
-        show_handoff(work, handoff)
+    if (work / "handoff.json").exists():
+        show_handoff(work)
         return
     state = json.loads((work / "state.json").read_text(encoding="utf-8"))
     safe_origin(state["jobUrl"])
@@ -141,51 +132,13 @@ def receive(args):
             time.sleep(3)
     else:
         raise RuntimeError("encrypted Run handoff was not published before timeout")
-    envelope = work / "gate-envelope.age"
-    if len(encrypted) > (1 << 20):
-        raise ValueError("encrypted Run handoff exceeds 1 MiB")
-    descriptor, temporary_path = tempfile.mkstemp(dir=work, prefix="gate-envelope-", suffix=".age")
-    temporary_envelope = Path(temporary_path)
-    try:
-        with os.fdopen(descriptor, "wb") as output:
-            output.write(encrypted)
-            output.flush()
-            os.fsync(output.fileno())
-        os.replace(temporary_envelope, envelope)
-    finally:
-        temporary_envelope.unlink(missing_ok=True)
-    gate.command("age", "-d", "-i", str(work / "agent-identity.txt"), "-o",
-                 str(handoff), str(envelope), env=child_env())
-    handoff.chmod(0o600)
-    show_handoff(work, handoff)
-
-
-def show_handoff(work, handoff):
-    bundle = json.loads(handoff.read_text(encoding="utf-8"))
-    if bundle["runId"] != bundle["runToken"]["runId"]:
-        raise ValueError("decrypted Run ID does not match token scope")
-    print(json.dumps({"runId": bundle["runId"], "specSnapshot": bundle["specSnapshot"],
-                      "observation": bundle["observation"],
-                      "baseSubmissionNo": bundle["baseSubmissionNo"],
-                      "policyRevisionId": bundle["policyRevisionId"], "specDigest": bundle["specDigest"],
-                      "submissionFile": str(work / "submission.json")}, ensure_ascii=False))
+    decrypt_handoff(work, encrypted)
+    show_handoff(work)
 
 
 def submit(args):
-    work = Path(args.work_dir).resolve()
-    bundle = json.loads((work / "handoff.json").read_text(encoding="utf-8"))
-    submission = json.loads(Path(args.submission).read_text(encoding="utf-8"))
-    gate.validate_submission(submission, bundle["observation"])
-    token_file = work / "run-credential.json"
-    if not token_file.exists():
-        gate.private_json(token_file, bundle["runToken"])
-    environment = child_env(OPEN_GUARDRAIL_URL=bundle["runToken"]["server"])
-    gate.command(args.cli, "run", "submission", "create", "--credential-file", str(token_file),
-                 "--file", str(Path(args.submission).resolve()), "--operation-id",
-                 bundle["operationPrefix"] + "-submit", bundle["runId"], env=environment)
-    token_file.unlink()
-    (work / "handoff.json").unlink()
-    print(f"Submitted Run {bundle['runId']}; Jenkins will independently read its Decision")
+    run_id = submit_handoff(Path(args.work_dir).resolve(), Path(args.submission).resolve(), args.cli)
+    print(f"Submitted Run {run_id}; Jenkins will independently read its Decision")
 
 
 def wait_build(args):

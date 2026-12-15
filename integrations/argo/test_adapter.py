@@ -68,6 +68,30 @@ class ArgoAdapterTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 adapter.run(args)
 
+    def test_receive_reuses_decrypted_handoff_without_printing_credentials(self):
+        with tempfile.TemporaryDirectory() as root:
+            args = SimpleNamespace(work_dir=root, namespace="demo", pod="selected-pod")
+            bundle = {"runId": "run_test", "runToken": {"runId": "run_test", "token": "secret-fixture"},
+                      "baseSubmissionNo": 0, "policyRevisionId": "rev_test", "specDigest": "digest",
+                      "specSnapshot": "kind: GuardrailSpec", "observation": {"status": "healthy"}}
+
+            def command(*argv, **kwargs):
+                if argv[0] == "kubectl":
+                    self.assertIn(args.pod, argv)
+                    return adapter.ENVELOPE_MARKER + base64.b64encode(b"ciphertext").decode("ascii")
+                self.assertEqual(argv[0], "age")
+                self.assertEqual(Path(argv[-1]).read_bytes(), b"ciphertext")
+                agent_client.gate.private_json(Path(argv[argv.index("-o") + 1]), bundle)
+
+            with mock.patch.object(agent_client.gate, "command", side_effect=command) as call, \
+                 redirect_stdout(io.StringIO()) as output:
+                agent_client.receive(args)
+                agent_client.receive(args)
+            self.assertEqual(call.call_count, 2)
+            self.assertNotIn("secret-fixture", output.getvalue())
+            self.assertEqual([json.loads(line)["runId"] for line in output.getvalue().splitlines()],
+                             ["run_test", "run_test"])
+
     def test_receive_rejects_missing_or_ambiguous_handoff(self):
         for logs in ("not ready", (adapter.ENVELOPE_MARKER + "YWdl\n") * 2,
                      adapter.ENVELOPE_MARKER + "!invalid!"):

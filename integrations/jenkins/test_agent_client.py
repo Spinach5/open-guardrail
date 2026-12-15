@@ -100,7 +100,7 @@ class AgentClientTest(unittest.TestCase):
                 agent_client.submit(SimpleNamespace(work_dir=str(work), submission=str(submission),
                                                     cli="guardrailctl"))
             self.assertFalse((work / "handoff.json").exists())
-            self.assertFalse((work / "run-token.json").exists())
+            self.assertFalse((work / "run-credential.json").exists())
 
     def test_receive_replaces_interrupted_envelope_with_fresh_ciphertext(self):
         with tempfile.TemporaryDirectory() as root:

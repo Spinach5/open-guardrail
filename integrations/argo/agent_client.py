@@ -3,14 +3,13 @@
 import argparse
 import base64
 import binascii
-import json
 from pathlib import Path
 import sys
 import uuid
 
 from integrations.argo.adapter import ENVELOPE_MARKER
-from integrations.jenkins.agent_client import child_env, show_handoff
 from integrations.recovery_agent import gate
+from integrations.recovery_agent.handoff import child_env, decrypt_handoff, show_handoff, submit_handoff
 
 
 def init(args):
@@ -32,8 +31,7 @@ def init(args):
 
 def receive(args):
     work = Path(args.work_dir).resolve()
-    handoff = work / "handoff.json"
-    if not handoff.exists():
+    if not (work / "handoff.json").exists():
         # Explicit pod selection prevents accidentally reading a previous attempt.
         raw = gate.command("kubectl", "--namespace", args.namespace, "logs", args.pod,
                            "--container", "guardrail", "--limit-bytes=2097152", env=child_env())
@@ -41,34 +39,13 @@ def receive(args):
                  if line.startswith(ENVELOPE_MARKER)]
         if len(lines) != 1 or len(lines[0]) > (1 << 20):
             raise ValueError("expected exactly one bounded encrypted handoff; check the selected Pod")
-        envelope = work / "gate-envelope.age"
-        encrypted = base64.b64decode(lines[0], validate=True)
-        # Replace ciphertext on receive retry; preserve plaintext on submit failure.
-        envelope.write_bytes(encrypted)
-        envelope.chmod(0o600)
-        gate.command("age", "-d", "-i", str(work / "agent-identity.txt"), "-o",
-                     str(handoff), str(envelope), env=child_env())
-        handoff.chmod(0o600)
-    show_handoff(work, handoff)
+        decrypt_handoff(work, base64.b64decode(lines[0], validate=True))
+    show_handoff(work)
 
 
 def submit(args):
-    work = Path(args.work_dir).resolve()
-    bundle = json.loads((work / "handoff.json").read_text(encoding="utf-8"))
-    if bundle["runId"] != bundle["runToken"]["runId"]:
-        raise ValueError("Run ID differs from token scope")
-    submission = json.loads(Path(args.submission).read_text(encoding="utf-8"))
-    gate.validate_submission(submission, bundle["observation"])
-    token = work / "run-credential.json"
-    if not token.exists():
-        gate.private_json(token, bundle["runToken"])
-    gate.command(args.cli, "run", "submission", "create", "--credential-file", str(token),
-                 "--file", str(Path(args.submission).resolve()), "--operation-id",
-                 bundle["operationPrefix"] + "-submit", bundle["runId"],
-                 env=child_env(OPEN_GUARDRAIL_URL=bundle["runToken"]["server"]))
-    token.unlink()
-    (work / "handoff.json").unlink()
-    print(f"Submitted Run {bundle['runId']}; Argo independently verifies the Decision")
+    run_id = submit_handoff(Path(args.work_dir).resolve(), Path(args.submission).resolve(), args.cli)
+    print(f"Submitted Run {run_id}; Argo independently verifies the Decision")
 
 
 def main():
