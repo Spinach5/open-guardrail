@@ -1,5 +1,15 @@
 package main
 
-import "github.com/alibaba/open-guardrail/internal/ctlcmd"
+import (
+	"os"
 
-func main() { ctlcmd.Main() }
+	"github.com/alibaba/open-guardrail/internal/buildinfo"
+	"github.com/alibaba/open-guardrail/internal/ctlcmd"
+)
+
+func main() {
+	if buildinfo.PrintClientVersion(os.Args[1:], os.Stdout) {
+		return
+	}
+	ctlcmd.Main()
+}

@@ -41,7 +41,8 @@ Global Flags:
   -q, --quiet           only output essential identifiers (e.g. runId, policyId)
       --server string   OpenGuardrail service origin (or OPEN_GUARDRAIL_URL / local runtime.json)
       --verbose         show request timings, resolved endpoint, and local diagnostics
-  -v, --version         version for guardrailctl
+  -v, --version         query the server version
+      --client-version  print local client version offline (use alone)
   -w, --workspace string optional workspace ID (or GUARDRAIL_WORKSPACE)
 
 Use "guardrailctl [command] --help" for more information about a command.
@@ -141,12 +142,18 @@ func runPublicPlugin(args []string, out io.Writer) (bool, int) {
 					return false, 0
 				}
 			}
+			explicit := server != "" || os.Getenv("OPEN_GUARDRAIL_URL") != ""
 			if server == "" {
 				server = defaultServerURL()
+			}
+			explicitValue := "false"
+			if explicit {
+				explicitValue = "true"
 			}
 			return RunExternalPlugin("guardrailctl", name, args[i+1:], map[string]string{
 				"GUARDRAIL_SERVER_URL": server, "GUARDRAIL_WORKSPACE": workspace,
 				"GUARDRAIL_PROJECT": project, "GUARDRAIL_FORMAT": format,
+				"GUARDRAIL_SERVER_EXPLICIT": explicitValue,
 			}, os.Stdin, out, os.Stderr)
 		}
 	}
