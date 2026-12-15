@@ -4,7 +4,8 @@
   const el = id => document.getElementById(id);
   const input = el("spec-yaml"), highlight = el("yaml-highlight"), lines = el("yaml-lines");
   function position() {
-    const before = input.value.slice(0, input.selectionStart);
+    const caret = input.selectionDirection === "backward" ? input.selectionStart : input.selectionEnd;
+    const before = input.value.slice(0, caret);
     const line = (before.match(/\n/g)?.length ?? 0) + 1;
     const column = Array.from(before.slice(before.lastIndexOf("\n") + 1)).length + 1;
     el("editor-position").textContent = line + " : " + column;
