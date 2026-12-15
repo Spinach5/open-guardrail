@@ -293,9 +293,10 @@
       if (!validID(id)) throw {};
       const run = await request("/api/v1alpha1/runs/" + encodeURIComponent(id));
       if (!available || current !== detailVersion) return false;
-      const revision = await request("/api/v1alpha1/policy-revisions/" + encodeURIComponent(run.policyRevisionId));
+      if (run.id !== id || !run.policyRevisionId || !run.specDigest) throw {};
+      const revision = await request("/runtime/v1alpha1/runs/" + encodeURIComponent(id) + "/policy-revision");
       if (!available || current !== detailVersion) return false;
-      if (run.id !== id || revision.id !== run.policyRevisionId || revision.digest !== run.specDigest) throw {};
+      if (revision.id !== run.policyRevisionId || revision.digest !== run.specDigest) throw {};
       visibleRun = run;
       el("export-run-report").hidden = false;
       el("run-detail-id").textContent = run.id;
@@ -303,7 +304,15 @@
       el("run-detail-scene").textContent = run.sceneKey;
       el("run-detail-status").textContent = run.status;
       el("run-detail-status").className = "badge " + run.status.toLowerCase();
-      el("run-detail-spec").textContent = (revision ? "v" + revision.revisionNumber : run.policyRevisionId) + " · SHA-256: " + run.specDigest;
+      const spec = el("run-detail-spec");
+      const digest = " · SHA-256: " + run.specDigest;
+      if (revision.status === "DRAFT") {
+        const label = node("span");
+        setText(label, "runDraftRevision");
+        spec.replaceChildren(label, " · " + revision.id + digest);
+      } else {
+        spec.textContent = (revision.revisionNumber == null ? revision.id : "v" + revision.revisionNumber) + digest;
+      }
       el("run-detail-result").textContent = text(run.result);
       el("run-detail-decision").dataset.decision = run.decision || "";
       el("run-detail-decision").removeAttribute("data-i18n");
@@ -314,7 +323,7 @@
       setTime(el("run-detail-deadline"), run.deadlineAt);
       setTime(el("run-detail-terminal"), run.finishedAt || run.expiredAt);
       el("run-detail-change-set").textContent = JSON.stringify(run.changeSet, null, 2);
-      el("run-detail-spec-yaml").textContent = revision?.yaml || "—";
+      el("run-detail-spec-yaml").textContent = revision.yaml || "—";
       el("run-list-view").hidden = true; el("run-detail-view").hidden = false;
       el("run-detail-content").hidden = false;
       el("run-submission-history").open = false; el("run-technical").open = false;
