@@ -7,7 +7,7 @@ choice. For a native local setup, start with [Getting started](getting-started.m
 
 The service listens on a private container network. Only the TLS proxy publishes
 a host port. An explicit HTTPS public origin is required even when testing on
-localhost; container networking does not enable token-free local setup.
+localhost.
 
 ## Local HTTPS example
 
@@ -123,12 +123,10 @@ arrange database network access separately from this isolated SQLite example.
 
 `make smoke-docker` requires a Docker daemon, Compose v2 and OpenSSL. It builds the
 actual image and uses temporary certificates, a unique Compose project and a
-fresh volume. A test-local Compose override gives the image an explicit tag that
-differs from Compose's default naming, so image lookup must use the created
-container's actual image ID. It checks configuration rejection, TLS readiness,
-non-root storage, original license/notice file hashes, token-required setup,
-direct access, origin/CSRF rejection and persistence
-after container recreation. Cleanup removes only that disposable project's
+fresh volume. The check covers configuration rejection, TLS readiness, non-root
+storage, license and notice hashes, direct access, and Host and Origin rejection.
+It verifies that the old bootstrap, session and API key routes return 404 and
+that the recreated container mounts the same volume. Cleanup removes only that disposable project's
 containers and volume. Public CI runs the same target on its Docker runner.
 
 References: [Docker volume initialization](https://docs.docker.com/engine/storage/volumes/)
