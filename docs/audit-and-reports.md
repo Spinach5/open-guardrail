@@ -1,7 +1,5 @@
 # Audit queries and Run diagnostic reports
 
-The console, CLI and management API use direct access. Only assessment submission requires a Run credential. See [Access](access.md).
-
 Callers can inspect project-scoped audit records in **Audit events** in
 the console or through `guardrailctl audit list`. A Run's detail page also offers
 **Export diagnostic report**. Reports are diagnostic records, not execution

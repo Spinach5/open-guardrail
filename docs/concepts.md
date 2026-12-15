@@ -1,7 +1,5 @@
 # Core concepts
 
-The console, CLI and management API use direct access. Only assessment submission requires a Run credential. See [Access](access.md).
-
 OpenGuardrail records a policy, evaluation context, assessment and decision for
 one evaluation. The caller defines the scenario; external evaluators investigate
 it, and the calling system decides how to use the recorded outcome.
