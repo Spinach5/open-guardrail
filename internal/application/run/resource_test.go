@@ -27,7 +27,7 @@ type replayRepository struct {
 	replayErr error
 }
 
-func (r *replayRepository) ReplayPolicyRun(context.Context, Scope, string, string, string, string, int64) (PolicyRun, error) {
+func (r *replayRepository) ReplayPolicyRun(context.Context, Scope, string, string, int64) (PolicyRun, error) {
 	return r.replay, r.replayErr
 }
 

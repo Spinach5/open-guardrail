@@ -287,4 +287,51 @@ func TestRegisteredWorkspaceIsolation(t *testing.T) {
 	if filtered := list("alice", "?status=FINISHED&cursor="+url.QueryEscape(first.Next)); len(filtered.Items) != 0 {
 		t.Fatalf("cursor returned Runs despite the status filter: %+v", filtered)
 	}
+
+	t.Run("resume context uses the same business and operation ID", func(t *testing.T) {
+		const key = "rr:0123456789abcdef0123456789abcdef"
+		const runs = "/runtime/v1alpha1/runs"
+		const project = "?projectId=team-project"
+		body := map[string]any{"sceneKey": "recovery", "businessId": key, "changeSet": map[string]string{"flowInstId": "42"}, "references": []map[string]string{{"kind": "app", "id": "7"}}}
+		create := func() *httptest.ResponseRecorder {
+			return call("POST", runs+project, "alice", "team-sandbox", key, "", body)
+		}
+		// Simulate a lost creation response. Only the initial response carries a token.
+		original := create()
+		var created struct {
+			Run                  runapp.PolicyRun
+			SubmissionCredential struct{ Token string }
+		}
+		if original.Code != 201 || json.Unmarshal(original.Body.Bytes(), &created) != nil || created.Run.ID == "" || created.SubmissionCredential.Token == "" {
+			t.Fatal("expected a new Run with a credential")
+		}
+		id := created.Run.ID
+		retry := create()
+		var replay runapp.PolicyRun
+		if retry.Code != 200 || json.Unmarshal(retry.Body.Bytes(), &replay) != nil || replay.ID != id || replay.Status != "OPEN" || strings.Contains(retry.Body.String(), "submissionCredential") {
+			t.Fatal("lost-response retry must replay the original Run without a credential")
+		}
+		runPath := runs + "/" + id
+		rotated := call("POST", runPath+"/submission-credential:rotate"+project, "alice", "team-sandbox", "", "", map[string]any{})
+		var credential struct{ RunID, Token string }
+		if rotated.Code != 201 || json.Unmarshal(rotated.Body.Bytes(), &credential) != nil || credential.RunID != id || credential.Token == "" || credential.Token == created.SubmissionCredential.Token {
+			t.Fatal("credential recovery failed")
+		}
+		final := snapshot.(map[string]any)
+		final["finishRun"] = true
+		expect(call("POST", runPath+"/submissions"+project, "alice", "team-sandbox", "finish", credential.Token, final), 201)
+		// Query exactly as a resume caller does, and verify limit=1 hides no duplicate.
+		query := runs + project + "&sceneKey=recovery&businessId=" + url.QueryEscape(key)
+		for _, suffix := range []string{"&limit=1", ""} {
+			result := call("GET", query+suffix, "observer", "team-sandbox", "", "", nil)
+			var page struct{ Items []runapp.PolicyRunSummary }
+			if result.Code != 200 || json.Unmarshal(result.Body.Bytes(), &page) != nil || len(page.Items) != 1 {
+				t.Fatal("expected one Run per resume context")
+			}
+			got := page.Items[0]
+			if got.ID != id || got.BusinessID == nil || *got.BusinessID != key || got.SceneKey != "recovery" || got.Status != "FINISHED" || got.Result == nil || *got.Result != "PASS" || got.Decision == nil || *got.Decision != "ALLOW" || got.DecisionExpiresAt == nil {
+				t.Fatal("unexpected resume verdict")
+			}
+		}
+	})
 }

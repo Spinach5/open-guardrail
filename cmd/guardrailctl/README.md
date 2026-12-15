@@ -86,28 +86,25 @@ Use an optional exact business identifier on creation and lookup:
 
 ```sh
 guardrailctl run create \
-  --scene release-check --business-id 'release-42/batch-1/attempt-1' \
-  --change-set change-set.json --operation-id release-42-create \
+  --scene release-check --business-id 'release-42' \
+  --change-set change-set.json --operation-id release-42-attempt-1 \
   --credential-file "$guardrail_credentials_dir/release-42.json"
 guardrailctl run list \
-  --scene release-check --business-id 'release-42/batch-1/attempt-1'
+  --scene release-check --business-id 'release-42'
 ```
 
 Identifiers contain 1–128 UTF-8 bytes, with no surrounding whitespace or ASCII
-control characters. Matching is exact: quote shell arguments; do not trim or
-normalize identifiers. The identifier is unique within a project and Scene.
-Omitting the flag preserves existing behavior; an explicitly empty value is invalid.
-Listing without `--scene` can return matching identifiers from multiple Scenes.
+control characters. Matching is exact. An explicitly empty identifier is invalid.
+Multiple Runs can share a business ID in one Scene. Save the Run ID to inspect
+the exact assessment before execution.
 
-The same identifier and immutable input replay the original Run, even with a
-new operation ID. A different input returns `BUSINESS_ID_CONFLICT` (exit 5).
-Replay also exits 5 because the one-time Submission Credential is not reissued;
-stderr identifies the existing Run and recovery options. An existing credential
-file is never overwritten. For an OPEN Run, inspect the saved credential first;
-rotate only when it is lost, as rotation invalidates the old credential.
-Completed and expired Runs retain the identifier permanently. Use a new business
-identifier for each new evaluation attempt, and keep the release order in `changeSet`.
-A business identifier is a correlation key, not execution authorization.
+Reuse the same `--operation-id` and input for retries, including after a timeout.
+Omitting the flag generates a fresh key per invocation. A different operation ID
+creates a new Run even after completion or expiry. Changed input under the same
+operation ID returns `IDEMPOTENCY_CONFLICT` (exit 5). An exact replay also exits
+5 and reports the original Run ID without issuing a new credential. The CLI
+never overwrites the credential file. Rotate a lost credential only for an OPEN
+Run. Rotation invalidates the old credential.
 
 The console's Runs page supports exact business-ID filtering, shareable filter
 URLs and display in both the list and detail. Select a matching Run to inspect

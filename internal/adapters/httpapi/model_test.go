@@ -212,18 +212,18 @@ func TestModelHTTPFlow(t *testing.T) {
 	if err := json.Unmarshal(businessCreated.Body.Bytes(), &businessCreation); err != nil || businessCreation.Run.BusinessID == nil || *businessCreation.Run.BusinessID != "release-1001" {
 		t.Fatalf("invalid business Run: %s: %v", businessCreated.Body.String(), err)
 	}
-	businessReplay := call("POST", "/runtime/v1alpha1/runs", "", "business-replay", businessBody)
+	businessReplay := call("POST", "/runtime/v1alpha1/runs", "", "business-create", businessBody)
 	expect(businessReplay, 200)
 	var replayedBusinessRun runapp.PolicyRun
 	if err := json.Unmarshal(businessReplay.Body.Bytes(), &replayedBusinessRun); err != nil || replayedBusinessRun.ID != businessCreation.Run.ID {
 		t.Fatalf("invalid business replay: %s: %v", businessReplay.Body.String(), err)
 	}
-	businessConflict := call("POST", "/runtime/v1alpha1/runs", "", "business-conflict", map[string]any{"sceneKey": "recovery", "businessId": "release-1001", "changeSet": map[string]any{"target": "different"}})
+	businessConflict := call("POST", "/runtime/v1alpha1/runs", "", "business-create", map[string]any{"sceneKey": "recovery", "businessId": "release-1001", "changeSet": map[string]any{"target": "different"}})
 	expect(businessConflict, 409)
 	var businessProblem struct {
 		Code string `json:"code"`
 	}
-	if err := json.Unmarshal(businessConflict.Body.Bytes(), &businessProblem); err != nil || businessProblem.Code != "BUSINESS_ID_CONFLICT" {
+	if err := json.Unmarshal(businessConflict.Body.Bytes(), &businessProblem); err != nil || businessProblem.Code != "IDEMPOTENCY_CONFLICT" {
 		t.Fatalf("unexpected business conflict: %s: %v", businessConflict.Body.String(), err)
 	}
 	businessList := call("GET", "/runtime/v1alpha1/runs?sceneKey=recovery&businessId=release-1001", "", "", nil)
@@ -262,6 +262,15 @@ func TestModelHTTPFlow(t *testing.T) {
 	if err := json.Unmarshal(referenceList.Body.Bytes(), &referencePage); err != nil || len(referencePage.Items) != 1 || referencePage.Items[0].ID != businessCreation.Run.ID {
 		t.Fatalf("invalid reference list: %s: %v", referenceList.Body.String(), err)
 	}
+	// A new operation can evaluate the same business object with different input.
+	nextAttempt := call("POST", "/runtime/v1alpha1/runs", "", "another-operation", map[string]any{"sceneKey": "recovery", "businessId": "release-1001", "changeSet": map[string]any{"target": "different"}})
+	expect(nextAttempt, 201)
+	var another struct{ Run runapp.PolicyRun }
+	if err := json.Unmarshal(nextAttempt.Body.Bytes(), &another); err != nil || another.Run.ID == "" || another.Run.ID == businessCreation.Run.ID {
+		t.Fatal("expected a distinct Run")
+	}
+	businessBody["businessId"] = "release-1002"
+	expect(call("POST", "/runtime/v1alpha1/runs", "", "business-create", businessBody), 409)
 	snapshot := map[string]any{}
 	if err := json.Unmarshal([]byte(`{"baseSubmissionNo":0,"finishRun":false,"verdict":"PASS","summary":"healthy","checks":[{"checkId":"readiness","verdict":"PASS","summary":"healthy","evidence":[{"requirementId":"health","observedAt":"2026-10-26T00:00:00Z","querySummary":"queried health","resultSummary":"healthy"}]}]}`), &snapshot); err != nil {
 		t.Fatal(err)

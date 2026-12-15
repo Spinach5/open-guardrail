@@ -128,21 +128,10 @@ func testPolicyRunSubmissionTransactionsBackend(t *testing.T, store *Store) {
 	if _, _, err := store.Runs().CreatePolicyRun(ctx, scope, changed); !errors.Is(err, runapp.ErrIdempotencyConflict) {
 		t.Fatalf("conflicting create: %v", err)
 	}
-	businessReplay := in
-	businessReplay.IdempotencyKey = "create-by-business-id"
-	businessReplay.SubmissionTokenHash = strings.Repeat("c", 64)
-	if replay, created, err := store.Runs().CreatePolicyRun(ctx, scope, businessReplay); err != nil || created || replay.ID != run.ID {
-		t.Fatalf("business replay=%+v created=%v err=%v", replay, created, err)
+	if _, err := store.Runs().ReplayPolicyRun(ctx, scope, "new-key", in.RequestDigest, in.Now); !errors.Is(err, runapp.ErrNotFound) {
+		t.Fatalf("new key must miss: %v", err)
 	}
-	businessConflict := businessReplay
-	businessConflict.RequestDigest = strings.Repeat("d", 64)
-	if _, _, err := store.Runs().CreatePolicyRun(ctx, scope, businessConflict); !errors.Is(err, runapp.ErrBusinessIDConflict) {
-		t.Fatalf("conflicting business ID: %v", err)
-	}
-	if _, err := store.Runs().ReplayPolicyRun(ctx, scope, "new-key", in.SceneKey, in.BusinessID, businessConflict.RequestDigest, in.Now); !errors.Is(err, runapp.ErrBusinessIDConflict) {
-		t.Fatalf("replayed business ID conflict: %v", err)
-	}
-	if _, err := store.Runs().ReplayPolicyRun(ctx, scope, in.IdempotencyKey, in.SceneKey, "", businessConflict.RequestDigest, in.Now); !errors.Is(err, runapp.ErrIdempotencyConflict) {
+	if _, err := store.Runs().ReplayPolicyRun(ctx, scope, in.IdempotencyKey, changed.RequestDigest, in.Now); !errors.Is(err, runapp.ErrIdempotencyConflict) {
 		t.Fatalf("replayed idempotency conflict: %v", err)
 	}
 	submissionScope := scope
@@ -233,8 +222,16 @@ func testPolicyRunSubmissionTransactionsBackend(t *testing.T, store *Store) {
 	if err != nil || len(notMatching) != 0 {
 		t.Fatalf("BLOCKED filter=%+v err=%v", notMatching, err)
 	}
-	byBusinessID, more, err := store.Runs().ListPolicyRuns(ctx, scope, "recovery", in.BusinessID, "", "", "", "", "", 10, 0, "", 1005)
-	if err != nil || more || len(byBusinessID) != 1 || byBusinessID[0].ID != run.ID || byBusinessID[0].BusinessID == nil || *byBusinessID[0].BusinessID != in.BusinessID {
+	next := in
+	next.IdempotencyKey = "another-attempt"
+	next.SubmissionTokenHash = strings.Repeat("c", 64)
+	next.Now = 1006
+	another, created, err := store.Runs().CreatePolicyRun(ctx, scope, next)
+	if err != nil || !created || another.ID == run.ID {
+		t.Fatalf("new key must create a separate Run: %v", err)
+	}
+	byBusinessID, more, err := store.Runs().ListPolicyRuns(ctx, scope, "recovery", in.BusinessID, "", "", "", "", "", 10, 0, "", 1006)
+	if err != nil || more || len(byBusinessID) != 2 || byBusinessID[0].ID != another.ID || byBusinessID[1].ID != run.ID || byBusinessID[0].BusinessID == nil || *byBusinessID[0].BusinessID != in.BusinessID {
 		t.Fatalf("business page=%+v more=%v err=%v", byBusinessID, more, err)
 	}
 }

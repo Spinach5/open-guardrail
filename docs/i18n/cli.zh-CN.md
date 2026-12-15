@@ -65,16 +65,18 @@ CLI 创建权限为 `0600` 的凭据文件，从不打印原始令牌。`run lis
 
 ```sh
 guardrailctl run create \
-  --scene release-check --business-id 'release-42/batch-1/attempt-1' \
-  --change-set change-set.json --operation-id release-42-create \
+  --scene release-check --business-id 'release-42' \
+  --change-set change-set.json --operation-id release-42-attempt-1 \
   --credential-file "$guardrail_credentials_dir/release-42.json"
 guardrailctl run list \
-  --scene release-check --business-id 'release-42/batch-1/attempt-1'
+  --scene release-check --business-id 'release-42'
 ```
 
-`run create --business-id ID` 和 `run list --business-id ID` 可将发布单的一次评估与 Run 关联。配合 `--scene` 查询，避免混淆不同场景的相同编号。控制台 Runs 页面同样支持精确筛选、列表与详情展示，筛选条件保存在页面链接中。
+`run create --business-id ID` 和 `run list --business-id ID` 按业务编号关联和查询多次评估。同一场景下也可能返回多条记录，执行前请用保存的 Run ID 核对具体评估。
 
-业务编号为 1–128 个 UTF-8 字节，不含首尾空白或 ASCII 控制字符；传参时使用引号，不能自行截断或规范化。省略保留原有行为，显式空值无效。同项目、同场景中，同编号和同内容重放原 Run，不同内容返回 `BUSINESS_ID_CONFLICT`。完成或过期后编号仍保留，新评估使用新编号。
+业务编号为 1–128 个 UTF-8 字节，不能包含首尾空白或 ASCII 控制字符。业务编号可省略，显式空值无效。
+
+重试时保持 `--operation-id` 与请求内容不变。同一操作编号提交不同内容会返回 `IDEMPOTENCY_CONFLICT`。新评估使用新的操作编号，可以沿用原业务编号。省略操作编号时，每次执行命令都会生成新键。
 
 重放时 CLI 返回退出码 5，并提示原 Run ID，不重新签发凭据。检查原凭据文件；只有 OPEN Run 丢失凭据时才轮换，轮换使旧凭据失效。排障报告包含业务编号，分享前检查其中的业务信息。
 

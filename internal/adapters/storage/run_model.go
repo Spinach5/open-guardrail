@@ -154,44 +154,26 @@ func visibleRunScene(ctx context.Context, q rowQueryer, scope runapp.Scope, scen
 	}
 	return nil
 }
-func findPolicyRunByKey(ctx context.Context, q rowQueryer, scope runapp.Scope, key string) (runapp.PolicyRun, string, error) {
+
+func replayRunID(ctx context.Context, q rowQueryer, scope runapp.Scope, key, requestDigest string) (string, error) {
 	var digest, id string
 	err := q.QueryRowContext(ctx, "SELECT run_id,request_digest FROM guardrail_run WHERE workspace_id=(SELECT id FROM workspace WHERE workspace_id=$1) AND project_id=(SELECT id FROM project WHERE project_id=$2) AND idempotency_key=$3", scope.WorkspaceID, scope.ProjectID, key).Scan(&id, &digest)
 	if err != nil {
-		return runapp.PolicyRun{}, "", runError(err)
+		return "", runError(err)
 	}
-	run, err := policyRunByID(ctx, q, scope, id)
-	return run, digest, err
-}
-
-func findPolicyRunByBusinessID(ctx context.Context, q rowQueryer, scope runapp.Scope, sceneKey, businessID string) (runapp.PolicyRun, string, error) {
-	var digest, id string
-	err := q.QueryRowContext(ctx, "SELECT run_id,request_digest FROM guardrail_run WHERE workspace_id=(SELECT id FROM workspace WHERE workspace_id=$1) AND project_id=(SELECT id FROM project WHERE project_id=$2) AND scene_key=$3 AND business_id=$4", scope.WorkspaceID, scope.ProjectID, sceneKey, businessID).Scan(&id, &digest)
-	if err != nil {
-		return runapp.PolicyRun{}, "", runError(err)
+	if digest != requestDigest {
+		return "", runapp.ErrIdempotencyConflict
 	}
-	run, err := policyRunByID(ctx, q, scope, id)
-	return run, digest, err
+	return id, nil
 }
 
 // ReplayPolicyRun checks request identity before any external business lookup.
-func (s *Runs) ReplayPolicyRun(ctx context.Context, scope runapp.Scope, key, sceneKey, businessID, requestDigest string, now int64) (runapp.PolicyRun, error) {
-	run, digest, err := findPolicyRunByKey(ctx, s.db, scope, key)
-	byBusinessID := false
-	if errors.Is(err, runapp.ErrNotFound) && businessID != "" {
-		run, digest, err = findPolicyRunByBusinessID(ctx, s.db, scope, sceneKey, businessID)
-		byBusinessID = err == nil
-	}
+func (s *Runs) ReplayPolicyRun(ctx context.Context, scope runapp.Scope, key, requestDigest string, now int64) (runapp.PolicyRun, error) {
+	id, err := replayRunID(ctx, s.db, scope, key, requestDigest)
 	if err != nil {
 		return runapp.PolicyRun{}, err
 	}
-	if digest != requestDigest {
-		if byBusinessID {
-			return runapp.PolicyRun{}, runapp.ErrBusinessIDConflict
-		}
-		return runapp.PolicyRun{}, runapp.ErrIdempotencyConflict
-	}
-	return s.RefreshPolicyRun(ctx, scope, run.ID, now)
+	return s.RefreshPolicyRun(ctx, scope, id, now)
 }
 
 // CreatePolicyRun freezes the selected revision and Scene TTL in one transaction.
@@ -207,16 +189,6 @@ func (s *Runs) CreatePolicyRun(ctx context.Context, scope runapp.Scope, input ru
 		return runapp.PolicyRun{}, false, runError(err)
 	}
 	defer tx.Rollback()
-	if existing, digest, err := findPolicyRunByKey(ctx, tx, scope, input.IdempotencyKey); err == nil {
-		if digest != input.RequestDigest {
-			return runapp.PolicyRun{}, false, runapp.ErrIdempotencyConflict
-		}
-		_ = tx.Rollback()
-		refreshed, refreshErr := s.RefreshPolicyRun(ctx, scope, existing.ID, input.Now)
-		return refreshed, false, refreshErr
-	} else if !errors.Is(err, runapp.ErrNotFound) {
-		return runapp.PolicyRun{}, false, err
-	}
 	locked, err := tx.ExecContext(ctx, "UPDATE scene SET run_ttl_seconds=run_ttl_seconds WHERE workspace_id=(SELECT id FROM workspace WHERE workspace_id=$1) AND project_id=(SELECT id FROM project WHERE project_id=$2) AND scene_key=$3 AND deleted_at IS NULL", scope.WorkspaceID, scope.ProjectID, input.SceneKey)
 	if err != nil {
 		return runapp.PolicyRun{}, false, runError(err)
@@ -228,17 +200,13 @@ func (s *Runs) CreatePolicyRun(ctx context.Context, scope runapp.Scope, input ru
 	if n == 0 {
 		return runapp.PolicyRun{}, false, runapp.ErrNotFound
 	}
-	if input.BusinessID != "" {
-		if existing, digest, lookupErr := findPolicyRunByBusinessID(ctx, tx, scope, input.SceneKey, input.BusinessID); lookupErr == nil {
-			if digest != input.RequestDigest {
-				return runapp.PolicyRun{}, false, runapp.ErrBusinessIDConflict
-			}
-			_ = tx.Rollback()
-			refreshed, refreshErr := s.RefreshPolicyRun(ctx, scope, existing.ID, input.Now)
-			return refreshed, false, refreshErr
-		} else if !errors.Is(lookupErr, runapp.ErrNotFound) {
-			return runapp.PolicyRun{}, false, lookupErr
-		}
+	// Lock the Scene before establishing a MySQL consistent-read snapshot.
+	if id, err := replayRunID(ctx, tx, scope, input.IdempotencyKey, input.RequestDigest); err == nil {
+		_ = tx.Rollback()
+		refreshed, refreshErr := s.RefreshPolicyRun(ctx, scope, id, input.Now)
+		return refreshed, false, refreshErr
+	} else if !errors.Is(err, runapp.ErrNotFound) {
+		return runapp.PolicyRun{}, false, err
 	}
 	selectedPolicy, selectedRevision := "", input.PolicyRevisionID
 	var selection *runapp.Selection
@@ -372,38 +340,14 @@ func (s *Runs) CreatePolicyRun(ctx context.Context, scope runapp.Scope, input ru
 		}
 	}
 	if n == 0 {
-		existing, existingDigest, lookupErr := findPolicyRunByKey(ctx, tx, scope, input.IdempotencyKey)
-		if lookupErr != nil {
-			if duplicate && errors.Is(lookupErr, runapp.ErrNotFound) && input.BusinessID != "" {
-				// MySQL REPEATABLE READ can retain the snapshot established by
-				// the initial idempotency lookup while waiting for the Scene lock.
-				// End that snapshot before resolving the business-key winner.
-				_ = tx.Rollback()
-				businessRun, businessDigest, businessErr := findPolicyRunByBusinessID(ctx, s.db, scope, input.SceneKey, input.BusinessID)
-				if businessErr == nil {
-					if businessDigest != input.RequestDigest {
-						return runapp.PolicyRun{}, false, runapp.ErrBusinessIDConflict
-					}
-					refreshed, refreshErr := s.RefreshPolicyRun(ctx, scope, businessRun.ID, input.Now)
-					return refreshed, false, refreshErr
-				}
-				if !errors.Is(businessErr, runapp.ErrNotFound) {
-					return runapp.PolicyRun{}, false, businessErr
-				}
-			}
-			if duplicate && errors.Is(lookupErr, runapp.ErrNotFound) {
-				// A different unique key (for example, the generated run ID)
-				// may have caused the duplicate-key error.
-				return runapp.PolicyRun{}, false, runError(err)
-			}
-			return runapp.PolicyRun{}, false, lookupErr
-		}
-		if existingDigest != input.RequestDigest {
-			return runapp.PolicyRun{}, false, runapp.ErrIdempotencyConflict
-		}
+		// A concurrent creator can win the project-scoped key in another Scene.
+		// Read outside this transaction so the winner is visible on every backend.
 		_ = tx.Rollback()
-		refreshed, refreshErr := s.RefreshPolicyRun(ctx, scope, existing.ID, input.Now)
-		return refreshed, false, refreshErr
+		existing, replayErr := s.ReplayPolicyRun(ctx, scope, input.IdempotencyKey, input.RequestDigest, input.Now)
+		if duplicate && errors.Is(replayErr, runapp.ErrNotFound) {
+			return runapp.PolicyRun{}, false, runError(err)
+		}
+		return existing, false, replayErr
 	}
 	for _, ref := range input.References {
 		_, err = tx.ExecContext(ctx, `INSERT INTO run_reference(run_id,run_key,workspace_id,project_id,run_created_at,ref_kind,ref_id)

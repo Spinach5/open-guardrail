@@ -139,7 +139,7 @@ func parseRunOptions(command string, args []string, out io.Writer) (runOptions, 
 	flags.SetOutput(out)
 	flags.StringVar(&opts.server, "server", defaultServerURL(), "service origin (HTTPS or literal loopback HTTP)")
 	if command == "create" || command == "list" {
-		flags.StringVar(&opts.businessID, "business-id", "", "optional exact business ID, unique within the project and scene")
+		flags.StringVar(&opts.businessID, "business-id", "", "optional business ID for grouping Runs")
 	}
 	if command == "create" {
 		flags.StringVar(&opts.scene, "scene", "", "Scene key")
@@ -514,9 +514,7 @@ func createRun(opts runOptions, client *apiClient, out io.Writer) error {
 			} else {
 				message += "; use run get or run report to inspect its recorded result"
 			}
-			if opts.businessID != "" {
-				message += "; use a new business ID for a new attempt"
-			}
+			message += "; use a new --operation-id for a new attempt"
 			return credentialFile{}, &commandError{kind: exitServerRejected, message: message}
 		}
 		if result.JSON201 == nil || result.JSON201.Run.Id == "" || result.JSON201.SubmissionCredential.Token == "" ||

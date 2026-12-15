@@ -1,9 +1,8 @@
 # Release-order correlation
 
-Associate each release evaluation attempt with one immutable Run. Administrators
+Group multiple evaluation attempts under one release order. Administrators
 configure a Scene and publish its policy; callers create a Run with a business ID,
-submit observations, then find its decision and frozen evidence from the release
-order's attempt ID. No release or deployment is executed by this example.
+submit observations, then find its decision and frozen evidence by Run ID. No release or deployment is executed by this example.
 
 ```sh
 make build
@@ -17,12 +16,11 @@ callers, completed and expired lookup, and report linkage. All state and synthet
 credentials are removed on exit. Database transaction semantics are additionally
 covered by shared backend tests in the full quality gate.
 
-For a real release order, choose an attempt ID such as
-`release-42/batch-1/attempt-1`, keep it stable across retries, and supply the release
-context in `changeSet`. Find the matching Run with `run list --scene SCENE
---business-id ID`, or filter by business ID on the console's Runs page. Inspect
-its frozen policy, final evidence and decision before taking any external action.
-A new evaluation after completion or expiry requires a new attempt ID.
+Use `--business-id release-42` across all evaluations for one release order.
+Keep `--operation-id release-42-attempt-1` and the request unchanged on retry.
+Changing content under that key returns `IDEMPOTENCY_CONFLICT`. Use a new
+operation ID for the next evaluation. Query history with `run list --scene
+SCENE --business-id release-42` and verify the intended Run ID before acting.
 
 Creation replay returns exit 5 and the existing Run ID without a new credential.
 Inspect the original credential file; only rotate a lost credential for an OPEN
