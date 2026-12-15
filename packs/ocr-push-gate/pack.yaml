@@ -1,0 +1,31 @@
+apiVersion: guardrail.open/v1alpha1
+kind: ScenarioPack
+metadata:
+  name: ocr-push-gate
+  version: 0.2.0
+  description: Independent semantic code review before a single-branch git push
+  author: alibaba/open-guardrail
+  channels: [hook]
+trust:
+  tier: declarative
+scene:
+  key: ocr-push-gate
+  name: OCR Push Gate
+  specFile: spec.yaml
+trigger:
+  hook:
+    clients: [claude-code, codex]
+    toolMatcher: Bash|shell|local_shell|exec_command
+    matchCommand: git-push
+evaluator:
+  type: ocr
+  timeoutSeconds: 180
+  config:
+    blockingSeverities: [critical, high]
+  mapping:
+    checkId: semantic-code-review
+    contextRequirementId: git-context
+    findingsRequirementId: ocr-findings
+userFiles:
+  - source: spec.yaml
+    target: .guardrail/specs/ocr-push-gate.yaml

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": "guardrail.registry/v1",
+  "packs": [
+    {
+      "name": "ocr-push-gate",
+      "version": "0.2.0",
+      "channels": ["hook"],
+      "trustTier": "declarative",
+      "description": "Independent semantic code review before a single-branch git push",
+      "source": "builtin:ocr-push-gate"
+    },
+    {
+      "name": "artifact-promotion",
+      "version": "0.1.0",
+      "channels": ["hook", "mcp"],
+      "trustTier": "declarative",
+      "description": "Check an immutable artifact and target before promotion",
+      "source": "builtin:artifact-promotion"
+    }
+  ]
+}
