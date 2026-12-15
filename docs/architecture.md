@@ -1,7 +1,5 @@
 # Runtime architecture
 
-The console, CLI and management API use direct access. Only assessment submission requires a Run credential. See [Access](access.md).
-
 This document describes the code that exists today. Target product decisions are
 recorded in [ADR 0001](adr/0001-product-baseline.md), and their implementation order
 is tracked in the [development roadmap](development-roadmap.md).
@@ -17,6 +15,13 @@ policy and JSON evaluation context, evaluators submit checks and evidence, and
 the caller consumes the recorded decision. Production delivery and recovery are
 the first reference integrations.
 
+## Extension points
+
+For additional Run inputs, configure [Scene HTTP plugins](extensions.md#optional-run-context-plugins).
+For a new database driver, use [compiled-in registration](../storage/driver/driver.go).
+The [provider proposal](extensions.md#planned-providers) covers future identity,
+authorization, delivery and observability adapters.
+
 ## Runtime
 
 `cmd/open-guardrail` delegates to `internal/servercmd`, which parses startup flags
@@ -25,7 +30,7 @@ and creates a signal-aware context.
 `internal/bootstrap` connects storage, applies or verifies migrations according to
 the configured mode, then opens the HTTP listener.
 `internal/adapters/httpapi` implements the generated standard-library HTTP server
-interface and serves diagnostics, identity APIs, OpenAPI and embedded assets.
+interface and serves diagnostics, management and runtime APIs, OpenAPI and embedded assets.
 `cmd/guardrailctl` delegates to `internal/ctlcmd`, which communicates only over HTTP.
 
 `api/openapi/openapi.yaml` is the source for public HTTP models, route interfaces
@@ -53,48 +58,23 @@ connection factory, migration filesystem, dialect and conflict handling through
 `storage/driver`. The shared repositories depend on these operations rather than
 on a particular extension or its third-party driver.
 
-Built-in persistence infrastructure lives under `internal/adapters/storage`. Its explicit
-driver registry selects the backend and records its migration dialect, support
-level and current multi-instance guarantee. It provides separate connection
-entrypoints for startup and maintenance of existing databases.
-The root package manages migrations/readiness and implements shared
-identity and Spec repository SQL. Backend subpackages own database-specific
-connections and dialect behavior. Keep portable repository SQL shared; isolate
-backend-specific operations only where their behavior differs.
-Repository and transaction interfaces belong with the application use cases that
-consume them. Domain and application packages must not import storage adapters.
+The driver registry selects the backend and its migration dialect. Selection
+errors never trigger a fallback to SQLite. Shared repositories implement
+portable SQL. Driver packages handle database-specific behavior.
 
-The initial schema creates all 15 business tables, including identity, Policy,
-Revision, Run, Submission, Evidence and scoped credentials. Final results and
-decisions are fields on Run. Each database has one initialization script;
-automatic migrations record their execution history.
-
-With `database.migrations: auto`, startup installs the bundled schema. With
-`external`, the business schema must already exist. See
+With `database.migrations: auto`, startup applies bundled migrations. With
+`external`, the schema must already exist. See
 [database initialization](configuration.md#schema-migration-mode).
 
-The current preview supports one service instance per database. PostgreSQL multi-instance
-coordination and SQLite business-write contention must be verified as those features
-are introduced. A single SQLite connection reduces local contention; future business
-correctness must still come from transactions, conditional writes and constraints.
-The public capability response therefore reports `multiInstance: false` for all
-current adapters. It exposes only support level and the verified operating envelope,
-never the selected driver, connection string, file path or database topology.
-
-The accepted v0.1 target keeps the backend configurable: SQLite is official for
-local/single-instance deployments and PostgreSQL is official for shared/multi-instance
-deployments. Both must preserve identical domain behavior through driver-specific
-implementations and a shared conformance suite. Additional drivers use the same ports
-and can enter a compatibility promise only after passing the suite. No driver
-selection may silently fall back to SQLite.
+Both drivers support one service instance per database. The capabilities
+endpoint reports `multiInstance: false` and omits connection details and database
+topology. The [roadmap](development-roadmap.md) covers shared deployments.
 
 ## Deliberate scope
 
 The UI is embedded static management pages with no frontend build requirement.
-Future composition and provider directories contain design READMEs only; they do
-not define supported Go APIs or add runtime behavior. See the
-[package layout](extensions.md).
-Management is directly available; see [Access](access.md).
+See [Access](access.md) for standalone and trusted-operator modes.
+
 Scene settings live in `scene`; Policy metadata lives in `policy`.
 Both editable Drafts and published content live in `policy_revision`. `internal/domain/spec` owns document validation,
 canonical JSON and the digest. Drafts may be saved before validation; publishing
@@ -110,12 +90,13 @@ idempotent replay checks and atomic audit writes. Validation no longer requires
 holding database write locks. Publication timestamps are still sampled after
 the required persistence locks through a deferred application clock.
 
+The runtime API freezes the selected Spec and `changeSet` when it creates a Run.
+Each Run has its own Submission credential. See [Runs and submissions](runs.md).
+
 ## Build choices
 
 The public module path is `github.com/alibaba/open-guardrail`, matching the
 [canonical source repository](https://github.com/alibaba/open-guardrail).
-This module identity does not make the planned server-composition or provider
-interfaces supported Go APIs.
 
 The release matrix currently includes Linux/macOS amd64/arm64. Both commands build
 with CGO disabled. PostgreSQL 17 is the shared-backend integration-test baseline.
