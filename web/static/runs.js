@@ -1,7 +1,7 @@
 // Standalone management uses direct same-origin API requests.
 (() => {
   const el = id => document.getElementById(id);
-  let available = false, generation = 0, busy = false, loaded = false;
+  let generation = 0, busy = false, loaded = false;
   let items = [], nextCursor = "", cursors = [""];
 
   let detailVersion = 0, evidenceVersion = 0, historyVersion = 0, visibleRun = null;
@@ -129,11 +129,11 @@
     try {
       if (!validID(id)) throw {};
       const submission = await request("/api/v1alpha1/runs/" + encodeURIComponent(run.id) + "/submissions/" + encodeURIComponent(id));
-      if (!available || current !== detailVersion || serial !== evidenceVersion) return;
+      if (current !== detailVersion || serial !== evidenceVersion) return;
       if (submission.id !== id || submission.runId !== run.id || !submission.snapshot || submission.submissionNo < 1 || submission.submissionNo > run.latestSubmissionNo) throw {};
       renderSubmission(submission); retryEvidence = null;
     } catch (error) {
-      if (!available || current !== detailVersion || serial !== evidenceVersion) return;
+      if (current !== detailVersion || serial !== evidenceVersion) return;
 
       evidenceMessage("evidenceLoadFailed", true); el("retry-run-submission").hidden = false;
     }
@@ -148,7 +148,7 @@
     evidenceMessage("evidenceLoading"); retryEvidence = () => loadHistory(before, stack);
     try {
       const page = await request("/api/v1alpha1/runs/" + encodeURIComponent(run.id) + "/submissions?limit=20&before=" + (before || run.latestSubmissionNo + 1));
-      if (!available || current !== detailVersion || serial !== historyVersion) return;
+      if (current !== detailVersion || serial !== historyVersion) return;
       if (!Array.isArray(page.items) || page.items.some(item => item.runId !== run.id || !validID(item.id) || item.submissionNo > run.latestSubmissionNo)) throw {};
       historyCursors = stack; historyNext = page.nextBefore || null;
       el("run-submission-select").replaceChildren(...page.items.map(item => {
@@ -160,7 +160,7 @@
       el("run-submission-select").value = page.items[0].id;
       await loadSubmission(page.items[0].id);
     } catch (error) {
-      if (!available || current !== detailVersion || serial !== historyVersion) return;
+      if (current !== detailVersion || serial !== historyVersion) return;
 
       retryEvidence = () => loadHistory(before, stack);
       evidenceMessage("evidenceLoadFailed", true); el("retry-run-submission").hidden = false;
@@ -255,7 +255,7 @@
   }
 
   async function action(work) {
-    if (!available || busy) return false;
+    if (busy) return false;
     const current = generation;
     busy = true; message("runsLoading", "loading"); buttons();
     try {
@@ -284,7 +284,6 @@
   }
 
   async function openRun(id) {
-    if (!available) return false;
     leaveDetail(); const current = detailVersion;
     el("run-list-view").hidden = true; el("run-detail-view").hidden = false;
     setText(el("run-detail-message"), "runDetailLoading");
@@ -292,10 +291,10 @@
     try {
       if (!validID(id)) throw {};
       const run = await request("/api/v1alpha1/runs/" + encodeURIComponent(id));
-      if (!available || current !== detailVersion) return false;
+      if (current !== detailVersion) return false;
       if (run.id !== id || !run.policyRevisionId || !run.specDigest) throw {};
       const revision = await request("/runtime/v1alpha1/runs/" + encodeURIComponent(id) + "/policy-revision");
-      if (!available || current !== detailVersion) return false;
+      if (current !== detailVersion) return false;
       if (revision.id !== run.policyRevisionId || revision.digest !== run.specDigest) throw {};
       visibleRun = run;
       el("export-run-report").hidden = false;
@@ -332,7 +331,7 @@
       if (run.latestSubmissionNo) void loadHistory(); else evidenceMessage("submissionPending");
       return true;
     } catch (error) {
-      if (!available || current !== detailVersion) return false;
+      if (current !== detailVersion) return false;
 
       setText(el("run-detail-message"), "runDetailFailed"); return false;
     }
@@ -344,23 +343,30 @@
     window.scrollTo({top: 0});
   }
 
+  function resetList() {
+    generation++;
+    busy = loaded = false;
+    items = []; nextCursor = ""; cursors = [""];
+    clearMessage();
+    renderList();
+  }
+
   window.RunUI = {
-    setAvailable(value) {
-      if (available === value) return;
-      available = value; generation++; busy = false; loaded = false;
-      items = []; nextCursor = ""; cursors = [""];
+    init() {
       el("run-business-filter").value = "";
       el("run-app-filter").value = ""; el("run-result-filter").value = "";
       el("run-scene-filter").value = ""; el("run-status-filter").value = "";
-      el("run-rows").replaceChildren(); clearMessage();
-      showList(); renderList();
+      showList(); resetList();
     },
     show() {
       showList();
-      if (available && !loaded) void load();
+      if (!loaded) void load();
     },
     open(id) { return openRun(id); },
-    leave: leaveDetail,
+    leave() {
+      leaveDetail();
+      if (busy) resetList();
+    },
     refreshLanguage() {
       if (loaded) renderList(); else updateCount();
       document.querySelectorAll("[data-run-time]").forEach(element => {
@@ -378,7 +384,7 @@
       el("run-app-filter").value = app; el("run-result-filter").value = result;
       el("run-scene-filter").value = scene;
       el("run-status-filter").value = status;
-      if (changed) { generation++; busy = false; loaded = false; items = []; nextCursor = ""; cursors = [""]; renderList(); }
+      if (changed) resetList();
       // List filters are navigation context, not the identity of a Run detail.
       if (id) return openRun(id);
       if (!validFilters()) { showList(); return false; }
@@ -388,16 +394,16 @@
 
   el("export-run-report").addEventListener("click", async () => {
     const run = visibleRun, current = detailVersion;
-    if (!available || !run || el("export-run-report").disabled) return;
+    if (!run || el("export-run-report").disabled) return;
     el("export-run-report").disabled = true;
     try {
       const report = await request("/api/v1alpha1/runs/" + encodeURIComponent(run.id) + "/report");
-      if (!available || current !== detailVersion) return;
+      if (current !== detailVersion) return;
       if (report.format !== "openguardrail.run-report.v1" || report.run?.id !== run.id) throw {};
       window.downloadGuardrailJSON(report, "guardrail-run-" + run.id + ".json");
       setText(el("run-detail-message"), "exportReady");
     } catch (error) {
-      if (!available || current !== detailVersion) return;
+      if (current !== detailVersion) return;
       setText(el("run-detail-message"), "exportFailed");
     } finally { if (current === detailVersion) el("export-run-report").disabled = false; }
   });
@@ -412,13 +418,13 @@
   el("reload-runs").addEventListener("click", () => load(cursors[cursors.length - 1]));
   el("apply-run-filters").addEventListener("click", () => {
     if (!validFilters()) return;
-    generation++; busy = false; cursors = [""]; nextCursor = ""; loaded = false; items = []; renderList();
+    resetList();
     if (window.ConsoleUI) { window.ConsoleUI.go(routePath()); return; }
     return load();
   });
   el("reset-run-filters").addEventListener("click", () => {
     for (const id of ["run-business-filter", "run-app-filter", "run-scene-filter", "run-status-filter", "run-result-filter"]) el(id).value = "";
-    generation++; busy = false; cursors = [""]; nextCursor = ""; loaded = false; items = []; renderList();
+    resetList();
     if (window.ConsoleUI) { window.ConsoleUI.go("runs"); return; }
     return load();
   });

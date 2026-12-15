@@ -2,7 +2,7 @@
 (() => {
   const el = id => document.getElementById(id);
   const dialog = el("create-scene-dialog");
-  let available = false, busy = false, scenes = [];
+  let busy = false, scenes = [];
 
   function toggleSidebar() {
     if (window.matchMedia?.("(max-width: 700px)").matches) return;
@@ -47,7 +47,6 @@
     return {parts, params: new URLSearchParams(query)};
   }
   function route() {
-    if (!available) return;
     if (!window.location.hash) { go("scenes", true); return; }
     const {parts: [view, id], params} = routeState();
     if (view !== "scenes" || !id) window.SpecUI?.leave();
@@ -113,16 +112,9 @@
       const hash = "#/scenes/" + encodeURIComponent(key);
       if (window.location.hash !== hash) window.history.pushState(null, "", hash);
     },
-    setAvailable(value) {
-      el("shell").classList.toggle("console-ready", value);
-      el("sidebar").hidden = !value;
-      if (available === value) return;
-      available = value;
-      if (!value) {
-        scenes = []; renderList(); dialog.close();
-        el("scene-create-form").reset();
-        el("scene-detail-name").textContent = ""; el("scene-detail-key").textContent = "";
-      }
+    init() {
+      el("shell").classList.toggle("console-ready", true);
+      el("sidebar").hidden = false;
       navigate("scenes"); list(); tab(false);
     },
     setBusy(value) {

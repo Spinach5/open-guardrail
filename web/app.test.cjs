@@ -12,7 +12,7 @@ test("the console opens directly and makes no identity requests", async () => {
  const paths = [], modules = [], lifecycle = [];
  const window = {};
  for (const name of ["ConsoleUI","SpecUI","RunUI","AuditUI"]) {
-  window[name] = {setAvailable(value){modules.push([name,value]);}, route(){lifecycle.push("route");}};
+  window[name] = {init(){modules.push(name);}, route(){lifecycle.push("route");}};
  }
  vm.runInNewContext(readFileSync(join(__dirname,"static/app.js"),"utf8"), {
   window, document:{querySelector(selector){return elements.get(selector.slice(1));}},
@@ -25,8 +25,7 @@ test("the console opens directly and makes no identity requests", async () => {
  });
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(elements.get("home").hidden,false);
- assert.equal(modules.length,4);
- assert.ok(modules.every(([,value])=>value));
+ assert.deepEqual(modules, ["ConsoleUI","SpecUI","RunUI","AuditUI"]);
  assert.deepEqual(lifecycle,["route"]);
  assert.deepEqual(paths.sort(),["/api/v1alpha1/meta/version","/readyz"]);
  assert.equal(elements.get("version").textContent,"test");

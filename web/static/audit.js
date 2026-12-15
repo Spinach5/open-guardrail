@@ -2,7 +2,7 @@
 (() => {
   const el = id => document.getElementById(id);
   const fields = ["eventType", "actorId", "resourceType", "resourceId", "from", "to"];
-  let available = false, generation = 0, busy = false, loaded = false;
+  let generation = 0, busy = false, loaded = false;
   let filters = new URLSearchParams(), cursors = [""], next = "";
   function message(key) { setText(el("audit-message"), key); }
   function buttons() {
@@ -61,7 +61,7 @@
     }));
   }
   async function load(stack = [""]) {
-    if (!available || busy) return;
+    if (busy) return;
     const current = generation;
     busy = true; message("auditLoading"); buttons();
     try {
@@ -94,7 +94,7 @@
   el("previous-audit").addEventListener("click", () => cursors.length > 1 && load(cursors.slice(0, -1)));
   el("next-audit").addEventListener("click", () => next && load([...cursors, next]));
   el("export-audit").addEventListener("click", async () => {
-    if (!available || busy || !loaded) return;
+    if (busy || !loaded) return;
     const current = generation; busy = true; buttons();
     try {
       const page = await request(parameters(cursors.at(-1), true));
@@ -107,8 +107,8 @@
     } finally { if (current === generation) { busy = false; buttons(); } }
   });
   window.AuditUI = {
-    setAvailable(value) { if (available !== value) { available = value; filters = new URLSearchParams(); reset(); fields.forEach(name => { el("audit-" + name).value = ""; }); } },
-    leave() { reset(); },
+    init: reset,
+    leave: reset,
     route(params) {
       const query = new URLSearchParams();
       for (const name of fields) if (params.has(name)) query.set(name, params.get(name));
