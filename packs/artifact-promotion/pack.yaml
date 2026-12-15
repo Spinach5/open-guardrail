@@ -1,0 +1,25 @@
+apiVersion: guardrail.open/v1alpha1
+kind: ScenarioPack
+metadata:
+  name: artifact-promotion
+  version: 0.1.0
+  description: Check an immutable artifact and target before promotion
+  author: alibaba/open-guardrail
+  channels: [hook, mcp]
+trust:
+  tier: declarative
+scene:
+  key: artifact-promotion
+  name: Artifact promotion
+  specFile: spec.yaml
+trigger:
+  hook:
+    clients: [claude-code, codex]
+    matchCommand: artifact promote
+  mcp:
+    tools: [promote_artifact]
+evaluator:
+  type: manual
+userFiles:
+  - source: spec.yaml
+    target: .guardrail/specs/artifact-promotion.yaml

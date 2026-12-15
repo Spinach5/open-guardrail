@@ -1,0 +1,24 @@
+apiVersion: guardrail.open/v1alpha1
+kind: GuardrailSpec
+metadata:
+  name: ocr-push-gate
+spec:
+  description: Independently review the exact commits and destination of a proposed Git push.
+  instructions: Use the independent OCR evaluator. Missing coverage and evaluator failures deny the push.
+  validForSeconds: 900
+  checks:
+    - id: semantic-code-review
+      displayName: Independent semantic code review
+      description: Review the exact frozen change against the current project review rules.
+      instructions: Report OCR coverage and blocking findings; do not infer PASS from exit code alone.
+      criteria:
+        pass: Complete review coverage with no finding at a configured blocking severity.
+        block: At least one finding has a configured blocking severity.
+        unknown: Review coverage, action identity or evaluator output cannot be verified.
+      evidenceRequirements:
+        - id: git-context
+          description: Exact push URL, source commit, destination ref, diff base and review input digests, or the precise context failure.
+          appliesToVerdicts: [PASS, BLOCKED, UNKNOWN]
+        - id: ocr-findings
+          description: Independent OCR coverage and finding summary, or the precise evaluator failure.
+          appliesToVerdicts: [PASS, BLOCKED, UNKNOWN]
