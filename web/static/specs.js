@@ -1,7 +1,7 @@
 // Standalone management uses direct same-origin API requests.
 (() => {
   const el = id => document.getElementById(id);
-  let available = false, generation = 0, scene = null, policy = null, draft = null, revisions = [], busy = false;
+  let generation = 0, scene = null, policy = null, draft = null, revisions = [], busy = false;
   let editing = false, activeRevision = null, previewFailed = false;
   let revisionBefore = 0, revisionNext = null, revisionPrevious = [];
   let policies = [], createOperation = null;
@@ -70,7 +70,7 @@
     buttons();
   }
   async function action(work, navigation = false) {
-    if (busy || !available) return;
+    if (busy) return;
     const current = generation;
     navigating = navigation;
     busy = true; buttons();
@@ -238,7 +238,6 @@
     leave: cancelNavigation,
     open(key, fromSelector = false) {
       cancelNavigation();
-      if (!available) return;
       // Only supersede scene reads. Let writes settle before switching editors.
       if (busy) { queuedScene = {key, fromSelector}; return; }
       if (scene?.key === key) { window.ConsoleUI?.showDetail(); return; }
@@ -252,10 +251,9 @@
         }
       }, true);
     },
-    setAvailable(value) {
-      if (available === value) return;
+    init() {
       cancelNavigation();
-      available = value; generation++; busy = false;
+      generation++; busy = false;
       initialization = publication = null;
       revisionBefore = 0; revisionNext = null; revisionPrevious = [];
       scene = null; policy = null; draft = null; revisions = [];
@@ -268,7 +266,7 @@
       el("spec-editor").hidden = true; el("spec-message").textContent = "";
       el("spec-message").removeAttribute("data-i18n");
       buttons();
-      if (value) void action(current => reload(current));
+      return action(current => reload(current));
     },
   };
   el("scene-create-form").addEventListener("submit", event => {
@@ -317,7 +315,7 @@
   });
   el("spec-yaml").addEventListener("input", () => { buttons(); notice("specUnsaved"); });
   el("start-spec-draft").addEventListener("click", () => {
-    if (!available || busy || editing || !policy || (policy.activeRevisionId && !activeRevision)) return;
+    if (busy || editing || !policy || (policy.activeRevisionId && !activeRevision)) return;
     editing = true;
     el("spec-yaml").value = activeRevision?.yaml ?? "";
     draftView(); buttons(); notice("specUnsaved");
@@ -410,6 +408,6 @@
     if (current === generation) notice("specPublished");
   }));
   window.addEventListener("beforeunload", event => {
-    if (available && dirty()) { event.preventDefault(); event.returnValue = ""; }
+    if (dirty()) { event.preventDefault(); event.returnValue = ""; }
   });
 })();

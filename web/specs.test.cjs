@@ -32,7 +32,6 @@ function page() {
     window: {confirm: () => true, addEventListener() {}},
     setText(el, key) { el.textContent = key; el.dataset.i18n = key; }, t: key => key,
     message: elements.get("message"),
-    show(name) { if (name === "login") ctx.window.SpecUI.setAvailable(false); },
     FormData: class { constructor(form) { return Object.entries(form.values || {}); } },
     AbortSignal, TextEncoder, Date, crypto: {randomUUID: require("node:crypto").randomUUID},
     fetch: async (url, opts) => {
@@ -78,8 +77,15 @@ function page() {
   vm.runInContext(source, ctx);
   return {ctx, elements, state, calls};
 }
+// Keep the new scene load pending while the previous request settles.
+function restartEditor(p) {
+  p.state.pendingUrl = "/api/v1alpha1/scenes";
+  p.state.pending = new Promise(() => {});
+  p.ctx.window.SpecUI.init();
+}
+
 test("initialization retries reuse the key only for the same target and body", async () => {
-  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const p = page(); p.ctx.window.SpecUI.init(); await settle();
   const form = p.elements.get("scene-create-form"), keys = [];
   const fetch = p.ctx.fetch;
   p.ctx.fetch = async (url, opts) => {
@@ -96,7 +102,7 @@ test("initialization retries reuse the key only for the same target and body", a
 });
 
 test("lost publication response replays the original operation", async () => {
-  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const p = page(); p.ctx.window.SpecUI.init(); await settle();
   const fetch = p.ctx.fetch, keys = [];
   let accepted;
   p.ctx.fetch = async (url, opts) => {
@@ -114,7 +120,7 @@ test("lost publication response replays the original operation", async () => {
 });
 
 test("saving changed YAML starts a different publication operation", async () => {
-  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const p = page(); p.ctx.window.SpecUI.init(); await settle();
   const fetch = p.ctx.fetch, keys = [];
   p.ctx.fetch = async (url, opts) => {
     if (!url.endsWith("/draft:publish")) return fetch(url, opts);
@@ -130,7 +136,7 @@ test("saving changed YAML starts a different publication operation", async () =>
 
 test("activation retry reconciles a lost response, a failed write or a concurrent edit", async () => {
   for (const mode of ["lost", "failed", "concurrent"]) {
-    const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+    const p = page(); p.ctx.window.SpecUI.init(); await settle();
     const fetch = p.ctx.fetch;
     let puts = 0;
     p.ctx.fetch = async (url, opts) => {
@@ -152,7 +158,7 @@ test("activation retry reconciles a lost response, a failed write or a concurren
 });
 
 test("a conflict during activation explains how to recover the published version", async () => {
-  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const p = page(); p.ctx.window.SpecUI.init(); await settle();
   const fetch = p.ctx.fetch;
   p.ctx.fetch = (url, opts) => url.endsWith("/active-revision")
     ? {ok: false, status: 409, json: async () => ({message: "conflict"})}
@@ -163,7 +169,7 @@ test("a conflict during activation explains how to recover the published version
   assert.equal(p.elements.get("spec-message").textContent, "specActivationConflict");
 });
 test("draft edits disable publication; save and publish preserve history", async () => {
-  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const p = page(); p.ctx.window.SpecUI.init(); await settle();
   const input = p.elements.get("spec-yaml");
   assert.equal(input.value, "saved yaml");
   input.value = "edited yaml"; input.handlers.input();
@@ -194,7 +200,7 @@ test("no draft shows the actual active version read-only even outside the histor
   p.state.draft = null;
   p.state.history = Array.from({length: 25}, (_, i) => published(25 - i, "yaml-" + (25 - i)));
   p.state.policy.activeRevisionId = "rev_1";
-  p.ctx.window.SpecUI.setAvailable(true); await settle();
+  p.ctx.window.SpecUI.init(); await settle();
   assert.equal(p.elements.get("spec-yaml").value, "yaml-1");
   assert.equal(p.elements.get("spec-yaml").readOnly, true);
   assert.equal(p.elements.get("spec-editor-label").textContent, "activeSpecReadOnly");
@@ -214,7 +220,7 @@ test("no draft shows the actual active version read-only even outside the histor
 test("editing the active version is local until an explicit save and does not activate it", async () => {
   const p = page(), revision = published(2, "# Preserve comments\nchecks: []\n");
   p.state.draft = null; p.state.history = [revision]; p.state.policy.activeRevisionId = revision.id;
-  p.ctx.window.SpecUI.setAvailable(true); await settle();
+  p.ctx.window.SpecUI.init(); await settle();
   p.elements.get("start-spec-draft").handlers.click();
   assert.equal(p.elements.get("spec-yaml").value, revision.yaml);
   assert.equal(p.elements.get("spec-yaml").readOnly, false);
@@ -237,7 +243,7 @@ test("an existing draft, including empty content, opens without the active previ
   for (const yaml of ["saved custom draft", ""]) {
     const p = page(); p.state.draft.yaml = yaml;
     p.state.history = [published(1)]; p.state.policy.activeRevisionId = "rev_1";
-    p.ctx.window.SpecUI.setAvailable(true); await settle();
+    p.ctx.window.SpecUI.init(); await settle();
     assert.equal(p.elements.get("spec-yaml").value, yaml);
     assert.equal(p.elements.get("spec-yaml").readOnly, false);
     assert.equal(p.elements.get("spec-draft-notice").hidden, true);
@@ -252,7 +258,7 @@ test("an unavailable active version cannot block a draft or overwrite unsaved ed
   p.state.history = Array.from({length: 25}, (_, i) => published(25 - i));
   p.state.policy.activeRevisionId = "rev_1";
   p.state.revisionFailure = true;
-  p.ctx.window.SpecUI.setAvailable(true); await settle();
+  p.ctx.window.SpecUI.init(); await settle();
   const input = p.elements.get("spec-yaml");
   assert.equal(p.elements.get("spec-editor").hidden, false);
   assert.equal(input.value, "saved yaml");
@@ -276,7 +282,7 @@ test("a history content failure does not block editing an available draft", asyn
   const p = page();
   p.state.history = [published(1)]; p.state.policy.activeRevisionId = "rev_1";
   p.state.revisionFailure = true;
-  p.ctx.window.SpecUI.setAvailable(true); await settle();
+  p.ctx.window.SpecUI.init(); await settle();
   assert.equal(p.elements.get("spec-editor").hidden, false);
   assert.equal(p.elements.get("spec-yaml").value, "saved yaml");
   assert.equal(p.elements.get("spec-yaml").readOnly, false);
@@ -287,7 +293,7 @@ test("a history content failure does not block editing an available draft", asyn
 
 test("without an active version the empty state offers explicit draft creation", async () => {
   const p = page(); p.state.draft = null;
-  p.ctx.window.SpecUI.setAvailable(true); await settle();
+  p.ctx.window.SpecUI.init(); await settle();
   assert.equal(p.elements.get("spec-preview-hint").textContent, "noDraftNoActiveHint");
   assert.equal(p.elements.get("start-spec-draft").textContent, "createSpecDraft");
   assert.equal(p.elements.get("spec-editor-surface").hidden, true);
@@ -302,7 +308,7 @@ test("a failed active read offers retry and never opens an empty copy for editin
   const p = page(); p.state.draft = null;
   p.state.history = [published(1)]; p.state.policy.activeRevisionId = "rev_1";
   p.state.revisionFailure = true;
-  p.ctx.window.SpecUI.setAvailable(true); await settle();
+  p.ctx.window.SpecUI.init(); await settle();
   assert.equal(p.elements.get("spec-editor").hidden, false);
   assert.equal(p.elements.get("spec-draft-notice").hidden, false);
   assert.equal(p.elements.get("spec-preview-hint").textContent, "activeSpecLoadFailed");
@@ -319,29 +325,29 @@ test("a failed active read offers retry and never opens an empty copy for editin
   assert.ok(p.calls.every(c => c.method === "GET"));
 });
 
-test("an active preview arriving after the view is disabled cannot restore policy text", async () => {
+test("an active preview arriving after the editor restarts cannot restore policy text", async () => {
   const p = page(); p.state.draft = null;
   p.state.history = [published(1, "private policy")]; p.state.policy.activeRevisionId = "rev_1";
   let resolve;
   p.state.pendingUrl = "/api/v1alpha1/policy-revisions/rev_1";
   p.state.pending = new Promise(done => {resolve = done;});
-  p.ctx.window.SpecUI.setAvailable(true); await settle();
-  p.ctx.window.SpecUI.setAvailable(false);
+  p.ctx.window.SpecUI.init(); await settle();
+  restartEditor(p);
   resolve({ok: true, status: 200, json: async () => published(1, "private policy")}); await settle();
   assert.equal(p.elements.get("spec-yaml").value, "");
   assert.equal(p.elements.get("spec-editor").hidden, true);
   assert.equal(p.elements.get("start-spec-draft").disabled, true);
 });
-test("a preview retry arriving after the view is disabled cannot restore a draft or version", async () => {
+test("a preview retry arriving after the editor restarts cannot restore a draft or version", async () => {
   const p = page();
   p.state.history = Array.from({length: 25}, (_, i) => published(25 - i));
   p.state.policy.activeRevisionId = "rev_1"; p.state.revisionFailure = true;
-  p.ctx.window.SpecUI.setAvailable(true); await settle();
+  p.ctx.window.SpecUI.init(); await settle();
   let resolve;
   p.state.pendingUrl = "/api/v1alpha1/policy-revisions/rev_1";
   p.state.pending = new Promise(done => {resolve = done;});
   const retry = p.elements.get("retry-spec-preview").handlers.click();
-  p.ctx.window.SpecUI.setAvailable(false);
+  restartEditor(p);
   resolve({ok: true, status: 200, json: async () => published(1, "private policy")});
   await retry;
   assert.equal(p.elements.get("spec-yaml").value, "");
@@ -349,7 +355,7 @@ test("a preview retry arriving after the view is disabled cannot restore a draft
   assert.equal(p.elements.get("spec-preview-retry").hidden, true);
 });
 test("conflicts retain the editor content and require an explicit reload", async () => {
-  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const p = page(); p.ctx.window.SpecUI.init(); await settle();
   p.state.conflict = true;
   const input = p.elements.get("spec-yaml"); input.value = "my changes"; input.handlers.input();
   await p.elements.get("save-spec").handlers.click();
@@ -358,7 +364,7 @@ test("conflicts retain the editor content and require an explicit reload", async
   assert.equal(p.elements.get("spec-controls").disabled, false);
 });
 test("publication cannot activate a Draft replaced by another session", async () => {
-  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const p = page(); p.ctx.window.SpecUI.init(); await settle();
   p.state.draft.yaml = "another session's YAML";
   await p.elements.get("publish-spec").handlers.click();
   const publication = p.calls.find(c => c.url.endsWith("/draft:publish"));
@@ -368,12 +374,12 @@ test("publication cannot activate a Draft replaced by another session", async ()
   assert.equal(p.state.history.length, 0);
   assert.equal(p.calls.some(c => c.url.endsWith("/active-revision")), false);
 });
-test("late requests cannot restore Spec content after the view is disabled", async () => {
+test("late requests cannot restore Spec content after the editor restarts", async () => {
   const p = page();
   let resolve;
   p.state.pending = new Promise(done => {resolve = done;});
-  p.ctx.window.SpecUI.setAvailable(true);
-  p.ctx.window.SpecUI.setAvailable(false);
+  p.ctx.window.SpecUI.init();
+  restartEditor(p);
   resolve({ok: true, status: 200, json: async () => [p.state.scene]});
   await settle();
   assert.equal(p.elements.get("spec-yaml").value, "");
@@ -381,7 +387,7 @@ test("late requests cannot restore Spec content after the view is disabled", asy
   assert.equal(p.elements.get("spec-editor").hidden, true);
 });
 test("oversized drafts do not send a request", async () => {
-  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const p = page(); p.ctx.window.SpecUI.init(); await settle();
   p.elements.get("spec-yaml").value = "中".repeat(30000);
   await p.elements.get("save-spec").handlers.click();
   assert.equal(p.calls.some(c => c.url.endsWith("/draft") && c.method === "PUT"), false);
@@ -409,8 +415,8 @@ async function routedPage() {
     const data = match[2] ? [] : {key: match[1], name: match[1]};
     return {ok: true, json: async () => data};
   };
-  win.ConsoleUI.setAvailable(true);
-  win.SpecUI.setAvailable(true);
+  win.ConsoleUI.init();
+  win.SpecUI.init();
   p.route = path => { win.location.hash = "#/" + path; win.ConsoleUI.route(); };
   p.route("scenes/recovery");
   await settle();
@@ -481,7 +487,7 @@ test("navigation waits for a save and keeps only the latest destination", async 
   assert.equal(p.elements.get("scene-detail-key").textContent, "fast");
 });
 test("failed scene selection keeps the selector consistent with the editor", async () => {
-  const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
+  const p = page(); p.ctx.window.SpecUI.init(); await settle();
   p.state.pending = Promise.resolve({ok: false, status: 503, json: async () => ({message: "unavailable"})});
   const selector = p.elements.get("scene-select");
   selector.value = "other";
@@ -495,7 +501,7 @@ test("history pages stay bounded across new publications and fetch only selected
   const p = page();
   p.state.history = Array.from({length: 45}, (_, index) => ({id: "rev_" + (45-index), policyId: "pol_1", revisionNumber: 45-index, yaml: "yaml-" + (45-index), digest: "abc", publishedAt: 1, publishedBy: "admin"}));
   p.state.policy.activeRevisionId = "rev_1"; // Active content need not be on the first page.
-  p.ctx.window.SpecUI.setAvailable(true); await settle();
+  p.ctx.window.SpecUI.init(); await settle();
   assert.equal(p.elements.get("revision-select").children.length,20);
   assert.equal(p.elements.get("spec-active").textContent,"v1");
   assert.equal(p.elements.get("revision-yaml").textContent,"yaml-45");
@@ -511,14 +517,14 @@ test("history pages stay bounded across new publications and fetch only selected
   assert.equal(p.elements.get("revision-select").value,"25");
   assert.equal(p.elements.get("spec-yaml").value,"saved yaml");
 });
-test("late history detail cannot restore YAML after the view is disabled", async () => {
+test("late history detail cannot restore YAML after the editor restarts", async () => {
   const p=page();
   p.state.history=[{id:"rev_1",policyId:"pol_1",revisionNumber:1,yaml:"private yaml",digest:"abc",publishedAt:1,publishedBy:"admin"}];
-  p.ctx.window.SpecUI.setAvailable(true);await settle();
+  p.ctx.window.SpecUI.init();await settle();
   let resolve;
   p.state.pending=new Promise(done=>{resolve=done;});
   const selected=p.elements.get("revision-select").handlers.change();
-  p.ctx.window.SpecUI.setAvailable(false);
+  restartEditor(p);
   resolve({ok:true,status:200,json:async()=>p.state.history[0]});await selected;
   assert.equal(p.elements.get("revision-yaml").textContent,"");
 });
@@ -527,7 +533,7 @@ test("active version on the current page reuses its summary", async () => {
   const p = page();
   p.state.history=[{id:"rev_1",policyId:"pol_1",revisionNumber:1,yaml:"yaml",digest:"abc",publishedAt:1,publishedBy:"admin"}];
   p.state.policy.activeRevisionId="rev_1";
-  p.ctx.window.SpecUI.setAvailable(true);await settle();
+  p.ctx.window.SpecUI.init();await settle();
   assert.equal(p.elements.get("spec-active").textContent,"v1");
   assert.equal(p.elements.get("revision-yaml").textContent,"yaml");
   assert.equal(p.calls.filter(c=>c.url.includes("/policy-revisions/")).length,1);
@@ -536,7 +542,7 @@ test("revision details show loading, then content or an actionable failure", asy
   const p=page();
   const revision={id:"rev_1",policyId:"pol_1",revisionNumber:1,yaml:"yaml",digest:"abc",publishedAt:1,publishedBy:"admin"};
   p.state.history=[revision];
-  p.ctx.window.SpecUI.setAvailable(true);await settle();
+  p.ctx.window.SpecUI.init();await settle();
   let resolve;
   p.state.pending=new Promise(done=>{resolve=done;});
   const success=p.elements.get("revision-select").handlers.change();
@@ -551,13 +557,13 @@ test("revision details show loading, then content or an actionable failure", asy
   resolve({ok:false,status:503,json:async()=>({message:"unavailable"})});await failure;
   assert.equal(p.elements.get("revision-meta").textContent,"revisionLoadFailed");
   assert.equal(p.elements.get("revision-yaml").textContent,"");
-  p.ctx.window.SpecUI.setAvailable(false);
+  restartEditor(p);
   assert.equal(p.elements.get("revision-meta").textContent,"");
   assert.equal(p.elements.get("revision-meta").dataset.i18n,undefined);
 });
 
 test("creating a Spec opens that Spec instead of the scene default",async()=>{
- const p=page();p.ctx.window.SpecUI.setAvailable(true);await settle();
+ const p=page();p.ctx.window.SpecUI.init();await settle();
  p.elements.get("spec-create-form").values={name:"Application Spec"};
  await p.elements.get("spec-create-form").handlers.submit({preventDefault(){},currentTarget:p.elements.get("spec-create-form")});
  assert.equal(p.elements.get("policy-select").value,"pol_2");

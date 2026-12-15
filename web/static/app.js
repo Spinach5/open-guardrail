@@ -32,10 +32,10 @@ async function refresh() {
 }
 
 document.querySelector("#home").hidden = false;
-window.ConsoleUI?.setAvailable(true);
-window.SpecUI?.setAvailable(true);
-window.RunUI?.setAvailable(true);
-window.AuditUI?.setAvailable(true);
+window.ConsoleUI?.init();
+window.SpecUI?.init();
+window.RunUI?.init();
+window.AuditUI?.init();
 window.ConsoleUI?.route();
 document.querySelector("#refresh").addEventListener("click", refresh);
 refresh();
