@@ -387,6 +387,99 @@ test("oversized drafts do not send a request", async () => {
   assert.equal(p.calls.some(c => c.url.endsWith("/draft") && c.method === "PUT"), false);
   assert.equal(p.elements.get("spec-message").textContent, "specTooLarge");
 });
+async function routedPage() {
+  const p = page();
+  p.ctx.URLSearchParams = URLSearchParams;
+  const create = p.ctx.document.createElement;
+  p.ctx.document.createElement = () => ({...create(), append() {}});
+  for (const el of p.elements.values()) {
+    el.setAttribute = () => {};
+    el.classList = {toggle() {}};
+  }
+  const win = p.ctx.window;
+  win.scrollTo = () => {};
+  win.location = {hash: "#/scenes/recovery"};
+  win.history = {replaceState(_state, _title, hash) { win.location.hash = hash; }};
+  vm.runInContext(readFileSync(join(__dirname, "static/console.js"), "utf8"), p.ctx);
+  const fetch = p.ctx.fetch;
+  p.ctx.fetch = async (url, opts) => {
+    const match = url.match(/\/scenes\/(slow|fast)(\/policies)?$/);
+    if (!match) return fetch(url, opts);
+    if (match[1] === "slow" && !match[2]) await p.wait;
+    const data = match[2] ? [] : {key: match[1], name: match[1]};
+    return {ok: true, json: async () => data};
+  };
+  win.ConsoleUI.setAvailable(true);
+  win.SpecUI.setAvailable(true);
+  p.route = path => { win.location.hash = "#/" + path; win.ConsoleUI.route(); };
+  p.route("scenes/recovery");
+  await settle();
+  p.wait = new Promise(resolve => { p.release = resolve; });
+  return p;
+}
+test("leaving a pending scene does not reopen it over Runs", async () => {
+  const p = await routedPage();
+  p.route("scenes/slow"); p.route("runs");
+  p.release(); await settle();
+  assert.equal(p.elements.get("runs-view").hidden, false);
+  assert.equal(p.elements.get("scenes").hidden, true);
+  assert.equal(p.elements.get("scene-select").value, "recovery");
+});
+test("latest scene wins even when the earlier response arrives last", async () => {
+  const p = await routedPage();
+  p.route("scenes/slow"); p.route("scenes/fast"); await settle();
+  assert.equal(p.elements.get("scene-select").value, "fast");
+  p.release(); await settle();
+  assert.equal(p.elements.get("scene-detail-key").textContent, "fast");
+  assert.equal(p.ctx.window.location.hash, "#/scenes/fast");
+});
+test("declining navigation restores the hash and preserves the dirty editor", async () => {
+  const p = await routedPage();
+  p.elements.get("spec-yaml").value = "unsaved";
+  p.ctx.window.confirm = () => false;
+  p.route("scenes/fast"); await settle();
+  assert.equal(p.ctx.window.location.hash, "#/scenes/recovery");
+  assert.equal(p.elements.get("scene-select").value, "recovery");
+  assert.equal(p.elements.get("spec-yaml").value, "unsaved");
+});
+test("the dropdown adds history only after confirmation and a successful load", async () => {
+  const p = await routedPage(), win = p.ctx.window, entries = [];
+  win.history.pushState = (_, title, hash) => { entries.push(hash); win.location.hash = hash; };
+  const select = p.elements.get("scene-select");
+  p.elements.get("spec-yaml").value = "changed";
+  win.confirm = () => false;
+  select.value = "fast"; await select.handlers.change();
+  assert.deepEqual(entries, []);
+  assert.equal(select.value, "recovery");
+  win.confirm = () => true;
+  select.value = "fast"; await select.handlers.change();
+  assert.deepEqual(entries, ["#/scenes/fast"]);
+});
+test("a failed save cancels queued navigation without hiding the error", async () => {
+  const p = await routedPage();
+  p.elements.get("spec-yaml").value = "changed";
+  p.state.conflict = true;
+  const save = p.elements.get("save-spec").handlers.click();
+  p.route("scenes/fast");
+  await save; await settle();
+  assert.equal(p.ctx.window.location.hash, "#/scenes/recovery");
+  assert.equal(p.elements.get("spec-message").textContent, "specConflict");
+  assert.equal(p.elements.get("spec-yaml").value, "changed");
+});
+test("navigation waits for a save and keeps only the latest destination", async () => {
+  const p = await routedPage();
+  p.elements.get("spec-yaml").value = "changed";
+  const fetch = p.ctx.fetch;
+  p.ctx.fetch = async (url, opts) => {
+    if (opts.method === "PUT") await p.wait;
+    return fetch(url, opts);
+  };
+  const save = p.elements.get("save-spec").handlers.click();
+  p.route("scenes/slow"); p.route("scenes/fast");
+  p.release(); await save; await settle();
+  assert.equal(p.state.draft.yaml, "changed");
+  assert.equal(p.elements.get("scene-detail-key").textContent, "fast");
+});
 test("failed scene selection keeps the selector consistent with the editor", async () => {
   const p = page(); p.ctx.window.SpecUI.setAvailable(true); await settle();
   p.state.pending = Promise.resolve({ok: false, status: 503, json: async () => ({message: "unavailable"})});

@@ -60,14 +60,26 @@
     if (!response.ok) throw {status: response.status, detail: data.message};
     return data;
   }
-  async function action(work) {
+  let navigating = false, queuedScene = null;
+  function cancelNavigation() {
+    queuedScene = null;
+    if (!navigating) return;
+    generation++;
+    navigating = busy = false;
+    el("scene-select").value = scene?.key || "";
+    buttons();
+  }
+  async function action(work, navigation = false) {
     if (busy || !available) return;
     const current = generation;
+    navigating = navigation;
     busy = true; buttons();
     try {
       await work(current);
     } catch (error) {
       if (current !== generation) return;
+      // Keep the failed edit and its error visible instead of navigating away.
+      if (navigation || queuedScene) restoreScene();
       el("scene-select").value = scene?.key || "";
       el("policy-select").value=policy?.id||"";
 
@@ -80,7 +92,11 @@
         window.YamlEditor?.error(t("specInvalid") + " " + error.detail);
       }
     } finally {
-      if (current === generation) { busy = false; buttons(); }
+      if (current === generation) {
+        navigating = busy = false;
+        buttons();
+        if (queuedScene) window.SpecUI.open(queuedScene.key, queuedScene.fromSelector);
+      }
     }
   }
   function option(value, text, key) {
@@ -139,9 +155,12 @@
     policies = available.filter(item => item.lifecycleState === "ACTIVE");
     const preferred = selectedPolicyID || (scene?.key === key ? policy?.id : null);
     const policyID = policies.some(item => item.id === preferred) ? preferred : loaded.defaultPolicyId;
-    el("policy-select").replaceChildren(...policies.map(item => option(item.id, item.name)));
-    el("policy-select").value = policyID || "";
+    function selectPolicy() {
+      el("policy-select").replaceChildren(...policies.map(item => option(item.id, item.name)));
+      el("policy-select").value = policyID || "";
+    }
     if (!policyID) {
+      selectPolicy();
       scene = loaded; policy = null; draft = null; revisions = [];
       editing = false; activeRevision = null; previewFailed = false;
       el("spec-yaml").value = ""; draftView();
@@ -171,6 +190,7 @@
       }
     }
     if (current !== generation) return;
+    selectPolicy();
     scene = loaded; policy = selected; draft = currentDraft; revisions = history.items;
     editing = !!draft; activeRevision = activeContent; previewFailed = failedPreview;
     revisionBefore = 0; revisionNext = history.nextBefore ?? null; revisionPrevious = [];
@@ -209,18 +229,32 @@
     await openScene(key, current);
   }
   function mayDiscard() { return !dirty() || window.confirm(t("discardSpecChanges")); }
+  function restoreScene() {
+    el("scene-select").value = scene?.key || "";
+    window.ConsoleUI?.go(scene ? "scenes/" + encodeURIComponent(scene.key) : "scenes", true);
+  }
 
   window.SpecUI = {
-    open(key) {
+    leave: cancelNavigation,
+    open(key, fromSelector = false) {
+      cancelNavigation();
+      if (!available) return;
+      // Only supersede scene reads. Let writes settle before switching editors.
+      if (busy) { queuedScene = {key, fromSelector}; return; }
       if (scene?.key === key) { window.ConsoleUI?.showDetail(); return; }
-      if (!mayDiscard()) return;
+      if (!mayDiscard()) { restoreScene(); return; }
       return action(async current => {
         await openScene(key, current);
-        if (current === generation) { window.ConsoleUI?.showDetail(); notice("specLoaded"); }
-      });
+        if (current === generation) {
+          if (fromSelector) window.ConsoleUI?.recordScene(key);
+          window.ConsoleUI?.showDetail();
+          notice("specLoaded");
+        }
+      }, true);
     },
     setAvailable(value) {
       if (available === value) return;
+      cancelNavigation();
       available = value; generation++; busy = false;
       initialization = publication = null;
       revisionBefore = 0; revisionNext = null; revisionPrevious = [];
@@ -234,11 +268,7 @@
       el("spec-editor").hidden = true; el("spec-message").textContent = "";
       el("spec-message").removeAttribute("data-i18n");
       buttons();
-      if (value) void action(async current => {
-        await reload(current);
-      }).then(() => {
-        if (available) window.ConsoleUI?.route();
-      });
+      if (value) void action(current => reload(current));
     },
   };
   el("scene-create-form").addEventListener("submit", event => {
@@ -276,12 +306,8 @@
     });
   });
   el("scene-select").addEventListener("change", () => {
-    if (!mayDiscard()) { el("scene-select").value = scene.key; return; }
     const key = el("scene-select").value;
-    return action(async current => {
-      await openScene(key, current);
-      if (current === generation) notice("specLoaded");
-    });
+    return window.SpecUI.open(key, true);
   });
   el("reload-scenes").addEventListener("click", () => {
     if (mayDiscard()) return action(async current => {

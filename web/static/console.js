@@ -50,6 +50,7 @@
     if (!available) return;
     if (!window.location.hash) { go("scenes", true); return; }
     const {parts: [view, id], params} = routeState();
+    if (view !== "scenes" || !id) window.SpecUI?.leave();
     if (view === "audit" && !id) { navigate("audit"); window.AuditUI?.route(params); return; }
     if (view === "settings" && !id) { navigate("settings"); return; }
     if (view === "runs") {
@@ -108,6 +109,10 @@
   window.ConsoleUI = {
     go,
     route,
+    recordScene(key) {
+      const hash = "#/scenes/" + encodeURIComponent(key);
+      if (window.location.hash !== hash) window.history.pushState(null, "", hash);
+    },
     setAvailable(value) {
       el("shell").classList.toggle("console-ready", value);
       el("sidebar").hidden = !value;
@@ -132,7 +137,6 @@
       if (index !== -1) { scenes[index] = scene; renderList(); }
     },
     showDetail() {
-      navigate("scenes");
       el("scene-page-heading").hidden = true;
       el("scene-list-view").hidden = true;
       el("scene-detail-view").hidden = false;
