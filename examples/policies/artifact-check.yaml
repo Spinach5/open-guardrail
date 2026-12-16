@@ -1,0 +1,21 @@
+apiVersion: guardrail.open/v1alpha1
+kind: GuardrailSpec
+metadata:
+  name: artifact-check
+spec:
+  description: Verify test results before promoting an artifact.
+  instructions: Assess only the requested artifact digest and target environment.
+  validForSeconds: 300
+  checks:
+    - id: test-status
+      displayName: Artifact test status
+      description: Verify the CI result for this artifact and target.
+      instructions: Obtain the test record without promoting the artifact.
+      criteria:
+        pass: The digest matches and the required tests passed for this target.
+        block: The digest differs or a required test failed.
+        unknown: The record is missing, incomplete or cannot be verified.
+      evidenceRequirements:
+        - id: test-report
+          description: Artifact digest, target and test record, or why verification failed.
+          appliesToVerdicts: [PASS, BLOCKED, UNKNOWN]

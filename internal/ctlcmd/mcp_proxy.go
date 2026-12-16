@@ -34,6 +34,8 @@ const (
 )
 
 type mcpProxyConfig struct {
+	directTool            string
+	resolve               func(context.Context, bool) (MCPSpec, error)
 	Version               int                      `yaml:"version"`
 	Server                string                   `yaml:"server"`
 	DefaultAction         string                   `yaml:"defaultAction"`
@@ -47,6 +49,7 @@ type mcpDestructiveHintPolicy struct {
 }
 
 type mcpProxyRule struct {
+	frozen        *MCPSpec
 	Name          string        `yaml:"name"`
 	Tools         []string      `yaml:"tools"`
 	When          *mcpProxyWhen `yaml:"when"`
@@ -147,9 +150,13 @@ func (w *mcpProxyWhen) matches(args map[string]any) bool {
 	return true
 }
 
+// MCPSpec is resolved by the local plugin, keeping the transport independent of local provisioning.
+type MCPSpec struct{ Server, Scene, Revision, Digest, Requirements string }
+type MCPResolver func(ctx context.Context, server, tool, file string, retry bool) (MCPSpec, error)
+
 // MCPPluginMain is the entry point for the separately installed MCP plugin.
-func MCPPluginMain(args []string, in io.Reader, out, diagnostic io.Writer) int {
-	if err := runMCPProxy(args, in, out, diagnostic); err != nil {
+func MCPPluginMain(args []string, in io.Reader, out, diagnostic io.Writer, resolve MCPResolver) int {
+	if err := runMCPProxyWithSpec(args, in, out, diagnostic, resolve); err != nil {
 		fmt.Fprintln(diagnostic, err)
 		return commandExitCode(err)
 	}
@@ -157,14 +164,26 @@ func MCPPluginMain(args []string, in io.Reader, out, diagnostic io.Writer) int {
 }
 
 func runMCPProxy(args []string, in io.Reader, out, diagnostic io.Writer) error {
+	return runMCPProxyWithSpec(args, in, out, diagnostic, nil)
+}
+
+func runMCPProxyWithSpec(args []string, in io.Reader, out, diagnostic io.Writer, resolve MCPResolver) error {
 	flags := flag.NewFlagSet("mcp-proxy", flag.ContinueOnError)
 	flags.SetOutput(diagnostic)
 	flags.Usage = func() {
 		fmt.Fprintln(diagnostic, "Usage: guardrailctl mcp --config POLICY.yaml [--server URL] [--run-dir DIR] -- <downstream-cmd> [args...]")
+		if resolve != nil {
+			fmt.Fprintln(diagnostic, "   or: guardrailctl mcp --tool NAME --spec FILE [--server http://127.0.0.1:PORT] [--run-dir DIR] -- <downstream-cmd> [args...]")
+		}
 		flags.PrintDefaults()
 	}
 	configName := flags.String("config", "", "MCP proxy policy YAML")
-	server := flags.String("server", "", "OpenGuardrail service origin (overrides policy)")
+	var tool, file string
+	if resolve != nil {
+		flags.StringVar(&tool, "tool", "", "exact MCP tool name (requires --spec instead of --config)")
+		flags.StringVar(&file, "spec", "", "local GuardrailSpec YAML (requires --tool)")
+	}
+	server := flags.String("server", "", "OpenGuardrail service origin (overrides policy; --tool requires a literal loopback HTTP origin with port)")
 	runDir := flags.String("run-dir", "", "private credential directory (default: temporary, removed on exit)")
 	separator := -1
 	for i, arg := range args {
@@ -183,27 +202,42 @@ func runMCPProxy(args []string, in io.Reader, out, diagnostic io.Writer) error {
 		}
 		return usageError("invalid mcp-proxy flags")
 	}
-	if *configName == "" || separator < 0 || separator+1 == len(args) || flags.NArg() != 0 {
-		return usageError("mcp-proxy requires --config POLICY.yaml and -- <downstream-cmd> [args...]")
+	if separator < 0 || separator+1 == len(args) || flags.NArg() != 0 {
+		return usageError("mcp-proxy requires -- <downstream-cmd> [args...]")
 	}
-	cfg, err := loadMCPProxyConfig(*configName)
-	if err != nil {
-		return err
-	}
-	if *server != "" {
-		cfg.Server = *server
-	}
-	if cfg.Server == "" {
-		cfg.Server = os.Getenv("GUARDRAIL_SERVER_URL")
-		if cfg.Server == "" {
-			cfg.Server = defaultServerURL()
+	var cfg mcpProxyConfig
+	if tool != "" || file != "" {
+		if *configName != "" || strings.TrimSpace(tool) == "" || tool != strings.TrimSpace(tool) || strings.TrimSpace(file) == "" || strings.ContainsAny(tool, "*?[]\\") {
+			return usageError("use --tool NAME --spec FILE with a literal tool name and without --config")
 		}
+		cfg.directTool = tool
+		cfg.resolve = func(ctx context.Context, retry bool) (MCPSpec, error) {
+			return resolve(ctx, *server, tool, file, retry)
+		}
+	} else {
+		if *configName == "" {
+			return usageError("missing --config policy")
+		}
+		var err error
+		cfg, err = loadMCPProxyConfig(*configName)
+		if err != nil {
+			return err
+		}
+		if *server != "" {
+			cfg.Server = *server
+		}
+		if cfg.Server == "" {
+			cfg.Server = os.Getenv("GUARDRAIL_SERVER_URL")
+			if cfg.Server == "" {
+				cfg.Server = defaultServerURL()
+			}
+		}
+		origin, err := parseServer(cfg.Server)
+		if err != nil || origin.Path != "" {
+			return usageError("server must be an origin without credentials, path, query or fragment")
+		}
+		cfg.Server = origin.String()
 	}
-	origin, err := parseServer(cfg.Server)
-	if err != nil || origin.Path != "" {
-		return usageError("server must be an origin without credentials, path, query or fragment")
-	}
-	cfg.Server = origin.String()
 	dir, cleanup, err := prepareMCPRunDir(*runDir)
 	if err != nil {
 		return err
@@ -326,6 +360,9 @@ func mcpCacheKey(rule mcpProxyRule, digest string) string {
 }
 
 func (p *mcpProxy) match(tool string, args map[string]any) (*mcpProxyRule, string) {
+	if p.config.resolve != nil && p.config.directTool == tool {
+		return &mcpProxyRule{Name: tool}, ""
+	}
 	for _, rule := range p.config.Rules {
 		for _, pattern := range rule.Tools {
 			matched, _ := path.Match(pattern, tool)
@@ -338,6 +375,9 @@ func (p *mcpProxy) match(tool string, args map[string]any) (*mcpProxyRule, strin
 	_, destructive := p.destructiveTools[tool]
 	p.mu.RUnlock()
 	if destructive {
+		if p.config.resolve != nil {
+			return nil, "tool is marked destructiveHint: true; replace --tool and --spec with --config POLICY.yaml and configure destructiveHintPolicy.scene or an explicit rule"
+		}
 		policy := p.config.DestructiveHintPolicy
 		if policy.Scene == "" {
 			return nil, "tool is marked destructiveHint: true; configure destructiveHintPolicy.scene or an explicit rule"
@@ -352,7 +392,25 @@ func (p *mcpProxy) match(tool string, args map[string]any) (*mcpProxyRule, strin
 }
 
 func (p *mcpProxy) gate(ctx context.Context, rule mcpProxyRule, tool string, args map[string]any, digest, runID string) string {
+	if p.config.resolve != nil {
+		if runID != "" && p.issued[runID] == "" {
+			return "Run was not issued by this proxy session"
+		}
+		frozen, err := p.config.resolve(ctx, runID != "")
+		if err != nil {
+			return err.Error()
+		}
+		if p.config.Server != frozen.Server {
+			p.client = nil
+			p.config.Server = frozen.Server
+		}
+		rule.Scene = frozen.Scene
+		rule.frozen = &frozen
+	}
 	key := mcpCacheKey(rule, digest)
+	if rule.frozen != nil {
+		key += "\x00" + rule.frozen.Server + "\x00" + rule.frozen.Revision + "\x00" + rule.frozen.Digest
+	}
 	if runID == "" && rule.ReuseValidRun {
 		if cached, ok := p.allows[key]; ok {
 			if time.Now().Unix() < cached.expiresAt {
@@ -382,7 +440,7 @@ func (p *mcpProxy) gate(ctx context.Context, rule mcpProxyRule, tool string, arg
 		return err.Error()
 	}
 	run := result.JSON200
-	if run == nil || run.Id != runID || run.SceneKey != rule.Scene {
+	if run == nil || run.Id != runID || !rule.matchesRun(*run) {
 		return "Run identity or scene does not match this tool call"
 	}
 	var binding mcpRunBinding
@@ -398,8 +456,16 @@ func (p *mcpProxy) gate(ctx context.Context, rule mcpProxyRule, tool string, arg
 	return ""
 }
 
+func (rule mcpProxyRule) matchesRun(run contract.PolicyRun) bool {
+	return run.SceneKey == rule.Scene && (rule.frozen == nil || (run.PolicyRevisionId == rule.frozen.Revision && run.SpecDigest == rule.frozen.Digest))
+}
+
 func (p *mcpProxy) createGateRun(ctx context.Context, rule mcpProxyRule, tool string, args map[string]any, digest, key string) string {
 	binding := mcpRunBinding{Source: "mcp-proxy", Rule: rule.Name, Tool: tool, ArgumentsDigest: digest, Arguments: args}
+	if rule.frozen != nil {
+		binding.Arguments = nil
+		binding.ArgumentsTruncated = true
+	}
 	changeSet, err := json.Marshal(binding)
 	if err != nil {
 		return "cannot encode tool arguments"
@@ -428,7 +494,7 @@ func (p *mcpProxy) createGateRun(ctx context.Context, rule mcpProxyRule, tool st
 			return credentialFile{}, err
 		}
 		created := result.JSON201
-		if created == nil || !validRunResourceID.MatchString(created.Run.Id) || created.Run.SceneKey != rule.Scene || created.Run.Status != contract.PolicyRunStatusOPEN || !sameMCPBinding(created.Run.ChangeSet, binding) || !strings.HasPrefix(created.SubmissionCredential.Token, "ogrt_") || created.SubmissionCredential.RunId != created.Run.Id {
+		if created == nil || !validRunResourceID.MatchString(created.Run.Id) || !rule.matchesRun(created.Run) || created.Run.Status != contract.PolicyRunStatusOPEN || !sameMCPBinding(created.Run.ChangeSet, binding) || !strings.HasPrefix(created.SubmissionCredential.Token, "ogrt_") || created.SubmissionCredential.RunId != created.Run.Id {
 			return credentialFile{}, internalError("invalid Run creation response; do not automatically retry")
 		}
 		runID = created.Run.Id
@@ -438,7 +504,11 @@ func (p *mcpProxy) createGateRun(ctx context.Context, rule mcpProxyRule, tool st
 		return fmt.Sprintf("%s; Run creation operation ID: %s. Inspect server state before retrying the original tool call without _guardrail_run_id; this proxy cannot adopt Runs created by a separate CLI.", err, operationID)
 	}
 	p.issued[runID] = key
-	return fmt.Sprintf("OpenGuardrail blocked tool %q (rule: %s, scene: %s).\nRun created: %s\nSubmission credential file (0600): %s\n\nNext steps:\n1. Inspect frozen policy: guardrailctl run revision get --server %s %s\n2. Collect required evidence and submit: guardrailctl run submission create --server %s --credential-file %s --file <submission.json> %s\n3. Retry this exact tool call with the same arguments plus %q: %q.",
+	requirements := ""
+	if rule.frozen != nil {
+		requirements = "Frozen Spec " + rule.frozen.Revision + ": " + rule.frozen.Requirements + "\n"
+	}
+	return requirements + fmt.Sprintf("OpenGuardrail blocked tool %q (rule: %s, scene: %s).\nRun created: %s\nSubmission credential file (0600): %s\n\nNext steps:\n1. Inspect frozen policy: guardrailctl run revision get --server %s %s\n2. Collect required evidence and submit: guardrailctl run submission create --server %s --credential-file %s --file <submission.json> %s\n3. Retry this exact tool call with the same arguments plus %q: %q.",
 		tool, rule.Name, rule.Scene, runID, credentialPath, mcpShellQuote(p.config.Server), mcpShellQuote(runID), mcpShellQuote(p.config.Server), mcpShellQuote(credentialPath), mcpShellQuote(runID), mcpRunIDArg, runID)
 }
 
@@ -600,6 +670,9 @@ func (p *mcpProxy) fromClient(ctx context.Context, frame []byte) (forward, reply
 		return block("cannot canonicalize tool arguments")
 	}
 	rule, reason := p.match(tool, clean)
+	if hasRunID && rule == nil && p.config.resolve != nil {
+		return block("Run does not match this tool")
+	}
 	if reason == "" && rule != nil {
 		reason = p.gate(ctx, *rule, tool, clean, digest, runID)
 	}

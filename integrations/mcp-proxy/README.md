@@ -7,7 +7,24 @@ with `FINISHED`, `PASS`, `ALLOW` and an unexpired `decisionExpiresAt`.
 ## Quick start
 
 Build or install `guardrailctl` and `guardrailctl-mcp` using the [CLI guide](../../cmd/guardrailctl/README.md).
-Start your OpenGuardrail service, then publish the example database Scene:
+For one exact tool, reuse the [command Spec](../../examples/policies/artifact-check.yaml):
+
+```sh
+guardrailctl mcp --tool promote_artifact --spec ./examples/policies/artifact-check.yaml \
+  -- /absolute/path/to/artifact-mcp
+```
+
+The first match reads the local Spec, resolves a loopback service (starting
+the managed service if needed) and initializes an isolated Scene keyed by the
+Spec path, tool and Spec digest. The blocked response includes the frozen
+requirements and submission instructions. Keep the proxy running. Explicitly
+retry with the same arguments and `_guardrail_run_id`. The proxy checks the
+active revision and decision online and strips the ticket before forwarding.
+This mode stores an argument digest only and never caches an allow. Unmatched
+ordinary tools work offline. Existing destructive hint protection still applies.
+
+For multiple rules or a remote service, use `--config` alone. Start your
+OpenGuardrail service, then publish the example database Scene:
 
 ```sh
 guardrailctl scene create --server http://127.0.0.1:8080 \
@@ -118,7 +135,7 @@ needed by an assessment must remain available until submission completes.
 
 ## Policy and custom Specs
 
-`--config` is required. Server precedence is `--server`, policy `server`,
+For policy mode, `--config` is required. Server precedence is `--server`, policy `server`,
 `OPEN_GUARDRAIL_URL`, then `http://127.0.0.1:8080`. Policies require `version: 1`
 and reject unknown fields, invalid patterns, duplicate rule names and multiple
 YAML documents. Rules are checked in order; the first matching rule wins.
@@ -173,7 +190,7 @@ Publish your own [GuardrailSpec](../../docs/guardrailspec-reference.md), then po
 cleanup; the database example Spec cannot establish filesystem safety. The
 example's destructive-hint fallback shares the database Scene only as a starting
 configuration. Required evidence IDs use lowercase letters, digits and hyphens.
-Arguments are frozen in `changeSet`; if they exceed 256 KiB, display arguments are
+In policy mode, arguments are frozen in `changeSet`; if they exceed 256 KiB, display arguments are
 omitted with `argumentsTruncated: true`, while the complete hash remains bound.
 
 The proxy and policy files are trusted integration components. Direct management
