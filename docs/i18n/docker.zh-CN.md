@@ -2,7 +2,7 @@
 
 需要 Docker Engine、Compose v2 插件；本地示例还需要 OpenSSL。在仓库根目录执行以下命令。Compose 文件默认构建使用 SQLite 的公开发行版，PostgreSQL 必须显式配置。原生本地安装从[快速开始](../getting-started.md)开始。
 
-服务监听私有容器网络，只有 TLS 代理发布宿主机端口。即使在 localhost 测试，也必须显式提供 HTTPS 对外源；容器网络不支持免令牌本地初始化。
+服务监听私有容器网络，只有 TLS 代理发布宿主机端口。即使在 localhost 测试，也必须显式提供 HTTPS 对外源。
 
 ## 本地 HTTPS 示例
 
@@ -33,7 +33,7 @@ curl --fail --retry 30 --retry-connrefused --retry-delay 1 \
 
 镜像包含 `LICENSE`、`NOTICE`，以及位于 `/usr/share/licenses/open-guardrail/` 的第三方原始声明。
 
-镜像以 UID / GID `65532:65532` 运行，`/data` 归该身份所有，权限为 `0700`；Docker 从此目录初始化**新命名卷**。Compose 示例把 `guardrail-data` 挂载到该位置，因此 SQLite、WAL 文件和权限为 `0600` 的引导令牌可在容器重建后保留。不能把同一个 SQLite 卷挂载到多个服务实例。
+镜像以 UID / GID `65532:65532` 运行，`/data` 归该身份所有，权限为 `0700`；Docker 从此目录初始化**新命名卷**。Compose 示例把 `guardrail-data` 挂载到该位置，因此 SQLite 数据库及其 WAL 文件可在容器重建后保留。不能把同一个 SQLite 卷挂载到多个服务实例。
 
 `docker compose -f deploy/compose.yaml down` 保留命名卷，增加 `-v` 会删除卷及其中的管理员、策略和 Run。升级前应停止服务，再备份数据库。保留数据、重建后端和代理：
 
@@ -70,7 +70,7 @@ add_header Strict-Transport-Security "max-age=300" always;
 
 代理的 `proxy_read_timeout 20s` 限制连续响应读取之间的空闲间隔，长于应用 10 秒的协作式请求预算和 15 秒套接字写超时。当前同步 API 围绕该预算设计；更长操作需要异步 API，或协调修改服务和代理的超时。单独增加代理超时不会延长应用预算。
 
-提供的 NGINX 配置保留外部 `Host`（**包括端口**），传递 `Origin` 和授权头，移除常见客户端转发头。应用验证配置的源，在这种部署下始终要求引导令牌。不能发布后端明文 8080 端口，不能把无关容器接入私有网络，也不能通过隧道暴露默认原生回环模式。管理员身份功能仍处于预览，应落实[远程访问](../access.md)中说明的访问控制。
+提供的 NGINX 配置保留外部 `Host`（**包括端口**），传递 `Origin` 和授权头，移除常见客户端转发头。应用检查 `Host` 和 `Origin`，浏览器写请求还需携带 `X-Guardrail-CSRF: 1`。不能发布后端明文 8080 端口，不能把无关容器接入私有网络，也不能通过隧道暴露默认原生回环模式。共享部署时应限制在可信网络内或使用带认证的反向代理，详见[访问指南](access.zh-CN.md)。
 
 使用 PostgreSQL 时，显式选择 `OPEN_GUARDRAIL_DATABASE_DRIVER=postgres`，通过私有部署配置注入 `DATABASE_URL`。即使使用外部数据库，仍应保持 `/data` 私密且持久，以保存引导状态；数据库网络访问需在此隔离 SQLite 示例之外单独安排。
 
@@ -78,6 +78,6 @@ add_header Strict-Transport-Security "max-age=300" always;
 
 `make smoke-docker` 要求 Docker daemon、Compose v2 和 OpenSSL。它构建真实镜像，并使用临时证书、唯一 Compose 项目和新卷。测试专用 Compose 覆盖配置为镜像设置不同于默认命名的显式标签，因此镜像查找必须使用实际创建容器的镜像 ID。
 
-检查包括配置拒绝、TLS 就绪、非 root 存储、原始许可证 / 声明文件哈希、要求令牌的初始化、源 / CSRF 拒绝、管理员登录，以及容器重建后的持久化。清理只移除该一次性项目的容器和卷，公开 CI 在 Docker 运行器上执行同一目标。
+检查包括配置拒绝、TLS 就绪、非 root 存储、原始许可证 / 声明文件哈希、直接访问以及对非可信 `Host` 和 `Origin` 的拒绝。脚本还会确认旧的初始化、会话和 API 密钥接口返回 404，并检查容器重建后是否挂载了同一个数据卷。清理只移除该一次性项目的容器和卷，公开 CI 在 Docker 运行器上执行同一目标。
 
 参考：[Docker 卷初始化](https://docs.docker.com/engine/storage/volumes/)和 [NGINX 代理头行为](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header)。
