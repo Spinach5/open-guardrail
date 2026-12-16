@@ -28,7 +28,7 @@ def execute_with_run(cli, server, run_id, scene, change_set, execute):
         raise GateDenied("The changeSet must be a JSON object") from None
     try:
         result = subprocess.run(
-            [cli, "run", "get", "--server", server, run_id],
+            [cli, "--format", "json", "run", "get", "--server", server, run_id],
             capture_output=True, text=True, encoding="utf-8", check=True, timeout=30,
         )
         run = json.loads(result.stdout)
