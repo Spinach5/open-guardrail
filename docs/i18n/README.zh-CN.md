@@ -84,7 +84,7 @@ OpenGuardrail 校验证据的结构和完整性，观测事实是否可信由调
 | 我想做什么 | 接入指南 |
 | --- | --- |
 | 按实际参数检查 stdio 工具调用 | [MCP 代理](../../integrations/mcp-proxy/README.md) |
-| 在 Claude Code 或 Codex CLI 中评审受支持的单分支推送 | [本地场景包](scenario-packs.zh-CN.md) |
+| 查看单分支推送评审和制品晋级的内置场景示例 | [场景包清单](../../packs/registry.json) |
 | 在独立的部署任务中复核发布决策 | [GitHub Actions](../../integrations/github-actions/README.md) |
 | 用模拟数据体验发布流程 | [Jenkins](../../integrations/jenkins/README.md) 或 [Argo Rollouts](../../integrations/argo/README.md) |
 | 接入自己的应用 | [HTTP API](api.zh-CN.md)、[OpenAPI](../../api/openapi/openapi.yaml) 或 [CLI](cli.zh-CN.md) |
