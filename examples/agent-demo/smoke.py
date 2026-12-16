@@ -85,7 +85,8 @@ def wait_for_service(service, origin):
             with urlopen(origin + "/readyz", timeout=0.2) as response:
                 if response.status == 200:
                     return
-        except (HTTPError, URLError, TimeoutError):
+        # Python 3.9 reports a slow readiness response as socket.timeout.
+        except (HTTPError, URLError, TimeoutError, socket.timeout):
             time.sleep(0.1)
     raise RuntimeError("local server did not become ready within "
                        f"{READINESS_TIMEOUT_SECONDS}s. Try starting open-guardrail serve "

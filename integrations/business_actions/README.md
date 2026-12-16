@@ -15,18 +15,19 @@ as decision sources.
 
 ## Publish a scenario
 
-Use an existing OpenGuardrail instance and `guardrailctl` on PATH. From the
-checkout root, publish the scenario required by your application:
+Use an existing OpenGuardrail instance and `guardrailctl` on PATH. Export
+`OPEN_GUARDRAIL_URL` to the same server for setup and assessment. From the
+checkout root, initialize each new Scene you need. This publishes Revision 1.
 
 ```sh
-guardrailctl scene apply --key outbound-comms --name 'Outbound communications' \
-  --spec integrations/business_actions/outbound-comms.yaml --publish
-guardrailctl scene apply --key refund-check --name 'Refund eligibility' \
-  --spec integrations/business_actions/refund-check.yaml --publish
+guardrailctl --format json scene create --key outbound-comms --name 'Outbound communications' \
+  --spec integrations/business_actions/outbound-comms.yaml
+guardrailctl --format json scene create --key refund-check --name 'Refund eligibility' \
+  --spec integrations/business_actions/refund-check.yaml
 ```
 
-Set `OPEN_GUARDRAIL_URL` consistently for these CLI commands and Run assessment.
-The Python execution wrapper takes the expected server explicitly.
+For an existing Scene, follow the [CLI guide](../../cmd/guardrailctl/README.md)
+to save and publish a draft, then activate the reviewed Revision.
 
 | Scene | Required checks | Decision lifetime |
 | --- | --- | --- |
@@ -46,20 +47,27 @@ data only. Copy the appropriate structure into an application-owned file; bind
 all recipients, content, attachments or links, payment identifiers, currency,
 integer minor-unit amount and idempotency key before creating a Run.
 
-For the synthetic message, create a scoped Submission Credential in an existing
-private directory using the [CLI credential setup](../../cmd/guardrailctl/README.md):
+Create a private directory and run the command for each Scene you initialized.
+Each command prints the Run as JSON and saves its scoped Submission Credential
+in a separate file.
 
 ```sh
-guardrailctl run create --scene outbound-comms \
+umask 077
+guardrail_credentials_dir=$(mktemp -d) || exit 1
+guardrailctl --format json run create --scene outbound-comms \
   --change-set integrations/business_actions/message.json \
   --operation-id course-delivery-42-create \
-  --submission-credential-file "$guardrail_credentials_dir/message.json"
+  --credential-file "$guardrail_credentials_dir/message.json"
+guardrailctl --format json run create --scene refund-check \
+  --change-set integrations/business_actions/refund.json \
+  --operation-id refund-order-example-1-create \
+  --credential-file "$guardrail_credentials_dir/refund.json"
 ```
 
 Use a fresh application operation ID for each distinct intent. A retry of the
-same creation request must keep the same identity and exact payload. For a
-refund, use Scene `refund-check` and [refund.json](refund.json). Record the Run
-ID from the CLI response. The evaluator reads the frozen Revision, collects
+same creation request must keep the same identity and exact payload. Keep
+the original credential file. A replay does not reissue the credential.
+Record the `id` from each response. The evaluator reads the frozen Revision, collects
 trusted evidence, and submits a complete Snapshot using the [Run submission
 contract](../../cmd/guardrailctl/README.md). Keep the scoped Submission Credential
 with the evaluator; it is not an execution permission or a provider credential.
@@ -70,6 +78,7 @@ Run Python from the checkout root so `integrations` is importable:
 
 ```python
 import json
+import os
 from pathlib import Path
 
 from integrations.business_actions.gate import execute_with_run
@@ -82,7 +91,7 @@ def dispatch(approved):
     return {"dryRun": True, "tool": approved["tool"]}
 
 result = execute_with_run(
-    "guardrailctl", "http://127.0.0.1:8080", "run_EXAMPLE",
+    "guardrailctl", os.environ["OPEN_GUARDRAIL_URL"], "run_EXAMPLE",
     "outbound-comms", payload, dispatch,
 )
 ```
@@ -124,3 +133,12 @@ refund amounts, malformed or unavailable reads, rejected or expired decisions,
 input mutation while reading, and uncertain provider failure without retry.
 These checks do not send messages, issue refunds, start a server or invoke a
 model. The Go test validates both YAML examples with the production Spec parser.
+
+To check the setup commands above with the real CLI and a temporary SQLite
+service, run the following from the checkout root. The smoke test checks both
+frozen payloads and their credential bindings without contacting a provider.
+
+```sh
+make build
+python3 -B integrations/business_actions/smoke.py
+```

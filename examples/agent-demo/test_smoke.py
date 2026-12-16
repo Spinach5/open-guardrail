@@ -49,6 +49,15 @@ class DemoLifecycleTests(unittest.TestCase):
 
 
 
+    def test_readiness_retries_a_socket_timeout(self):
+        service = Mock()
+        service.poll.return_value = None
+        ready = contextlib.nullcontext(Mock(status=200))
+        with patch.object(demo, "urlopen", side_effect=[demo.socket.timeout(), ready]) as request, \
+                patch.object(demo.time, "sleep"):
+            demo.wait_for_service(service, "http://127.0.0.1:1")
+        self.assertEqual(request.call_count, 2)
+
     def test_readiness_failure_reports_exit_code_and_next_step(self):
         service = Mock()
         service.poll.return_value = -9

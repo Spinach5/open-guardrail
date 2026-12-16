@@ -58,6 +58,7 @@ test-python:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m unittest discover -s examples/agent-demo -p 'test_*.py'
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m unittest discover -s examples/cleanup-demo -p 'test_*.py'
 	$(MAKE) test-agent-plugins
+	$(PYTHON) -B integrations/business_actions/smoke.py
 	$(PYTHON) -B integrations/github-actions/demo.py
 	$(PYTHON) -B examples/resource-bindings/smoke.py
 	$(PYTHON) -B examples/business-id/smoke.py
