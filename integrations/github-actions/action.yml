@@ -53,8 +53,11 @@ outputs:
     description: OpenGuardrail Run ID
     value: ${{ steps.guardrail.outputs.run-id }}
   decision:
-    description: Authoritative decision (ALLOW or DENY)
+    description: Current verification decision (ALLOW only after all checks pass)
     value: ${{ steps.guardrail.outputs.decision }}
+  run-decision:
+    description: Recorded Run decision before expiry checks, for diagnostics only
+    value: ${{ steps.guardrail.outputs.run-decision }}
   result:
     description: Aggregate evaluation result (PASS, BLOCKED, or UNKNOWN)
     value: ${{ steps.guardrail.outputs.result }}
