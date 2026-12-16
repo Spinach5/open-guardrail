@@ -94,7 +94,7 @@ and actions that bypass the execution tool remain outside the gate.
 | Goal | Guide |
 | --- | --- |
 | Check stdio tool calls against their exact arguments | [MCP proxy](integrations/mcp-proxy/README.md) |
-| Review supported single-branch pushes from Claude Code or Codex CLI | [Local ScenarioPacks](docs/scenario-packs.md) |
+| Explore the built-in single-branch push review and artifact promotion examples | [ScenarioPack registry](packs/registry.json) |
 | Verify a release decision in a separate deployment job | [GitHub Actions](integrations/github-actions/README.md) |
 | Try a simulated delivery workflow | [Jenkins](integrations/jenkins/README.md) or [Argo Rollouts](integrations/argo/README.md) |
 | Connect your own application | [HTTP API](docs/api.md), [OpenAPI](api/openapi/openapi.yaml) or [CLI](cmd/guardrailctl/README.md) |

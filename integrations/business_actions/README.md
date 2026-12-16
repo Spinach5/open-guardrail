@@ -136,7 +136,9 @@ model. The Go test validates both YAML examples with the production Spec parser.
 
 To check the setup commands above with the real CLI and a temporary SQLite
 service, run the following from the checkout root. The smoke test checks both
-frozen payloads and their credential bindings without contacting a provider.
+frozen payloads and requires private (0600) credential files. It uses each file
+to submit an intermediate UNKNOWN assessment to its own Run. Neither Run gets
+a final decision, and the test never contacts a provider.
 
 ```sh
 make build

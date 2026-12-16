@@ -13,7 +13,7 @@ Start with [Getting started](getting-started.md) to run the first-batch check wi
 | Write and publish a GuardrailSpec | [GuardrailSpec YAML reference](guardrailspec-reference.md), [Scenes and Specs](scenes-and-specs.md) |
 | Inspect the decision and evidence | [Audit queries and Run reports](audit-and-reports.md#run-report) |
 | Evaluate a Run | [CLI walkthrough](run-walkthrough.md), [Runs and submissions](runs.md), [resource bindings](../examples/resource-bindings/README.md) |
-| Integrate an application or Agent | [API](api.md), [OpenAPI contract](../api/openapi/openapi.yaml), [CLI](../cmd/guardrailctl/README.md), [local ScenarioPacks](scenario-packs.md), [integration examples](../integrations/README.md) |
+| Integrate an application or Agent | [API](api.md), [OpenAPI contract](../api/openapi/openapi.yaml), [CLI](../cmd/guardrailctl/README.md), [built-in ScenarioPack registry](../packs/registry.json), [integration examples](../integrations/README.md) |
 | Try an Agent workflow | [Recovery Agent demo](../examples/agent-demo/README.md) |
 
 ## Develop and contribute
