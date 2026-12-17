@@ -18,6 +18,7 @@ OpenGuardrail 的策略、证据和决策模型不绑定特定业务领域。本
 | --- | --- | --- |
 | 应用业务操作 | [business_actions](../../integrations/business_actions/README.md) | 对外消息与退款参考 Spec，以及 Python 执行侧回调门禁；应用负责服务提供方客户端、可信业务校验和幂等性 |
 | MCP stdio 客户端（Cursor / Claude Code / Cline 等） | [mcp-proxy](../../integrations/mcp-proxy/README.md) | 选择性工具护栏代理：未命中规则的普通调用直通、参数哈希防重放、Fail-Closed SQL 判定、`destructiveHint` 自动升级 |
+| Claude Code / Codex CLI 本地 Hook | [ScenarioPacks](scenario-packs.zh-CN.md) | 场景包安装、OCR 独立评审、单分支推送验票、多包 AND 与短期人工豁免 |
 | GitHub Actions | [github-actions](../../integrations/github-actions/README.md) | 复合 Action（`action.yml`）、3 项生产 CD 检查模板 `release-gate.yaml`、双 Job 独立复验示例与本地可跑 Demo |
 | pi / DeepSeek Harness | [agent-plugins](../../integrations/agent-plugins/README.md) | 内部预览：原生工具与 Skill，用于隔离目录中的文件清理场景 |
 | Jenkins | [jenkins](../../integrations/jenkins/README.md) | 模拟流水线示例（`Jenkinsfile`）、构建上下文适配器及加密凭据交接的外部 Agent 客户端 |

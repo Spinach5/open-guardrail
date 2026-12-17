@@ -41,7 +41,7 @@ for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
   target_arch=${target#*/}
   CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" \
     go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}|{{.Version}}|runtime{{end}}{{end}}' \
-      ./cmd/open-guardrail ./cmd/guardrailctl ./cmd/guardrailctl-hook >> "$temporary/raw" || {
+      ./cmd/open-guardrail ./cmd/guardrailctl ./cmd/guardrailctl-hook ./cmd/guardrailctl-pack ./cmd/guardrailctl-mcp >> "$temporary/raw" || {
         echo "cannot inspect runtime dependencies for $target" >&2
         exit 1
       }

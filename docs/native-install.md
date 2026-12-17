@@ -15,6 +15,13 @@ with these binaries. For example, alpha.1 uses `scene apply` and `run submit`.
 The [main branch walkthrough](run-walkthrough.md) uses `scene create` and
 `run submission create` and requires matching binaries.
 
+For command and MCP gates, v0.1.0-alpha.1 lacks the full plugin set. Check
+[GitHub Releases](https://github.com/alibaba/open-guardrail/releases) for a
+release that explicitly includes Hook, Pack and MCP. Verify that release's
+archive and [check all three plugins](scenario-packs.md) after extraction.
+Until such a release is available, developers can run `make build` in a
+checkout containing the plugins and put its absolute `bin/` path first on PATH.
+
 For pi or DeepSeek Harness, also choose the complete plugin installation archive
 from the same release. Follow the [alpha.1 plugin guide](https://github.com/alibaba/open-guardrail/blob/v0.1.0-alpha.1/docs/plugin-trial.md).
 

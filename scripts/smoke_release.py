@@ -217,7 +217,7 @@ def smoke_first_batch(extracted, temporary, environment, case, verdict, decision
     print(f"first-batch {case}: {verdict}/{decision}, offline report verified")
 
 
-def smoke(archive):
+def smoke(archive, version):
     checksum = Path(str(archive) + ".sha256").read_text(encoding="utf-8").split()
     if len(checksum) != 2 or checksum[1] != archive.name:
         raise ValueError("release checksum sidecar must identify this archive")
@@ -231,7 +231,7 @@ def smoke(archive):
         extracted.mkdir()
         with tarfile.open(archive, "r:gz") as package:
             package.extractall(extracted, filter="data")
-        for name in ("open-guardrail", "guardrailctl", "examples/agent-demo/smoke.py",
+        for name in ("open-guardrail", "guardrailctl", "guardrailctl-hook", "guardrailctl-pack", "guardrailctl-mcp", "examples/agent-demo/smoke.py",
                      "examples/agent-demo/first_batch.py", "examples/agent-demo/first-batch.yaml",
                      "examples/agent-demo/first-batch-data.json",
                      "examples/cleanup-demo/demo.py", "scenarios/file-cleanup/runtime.py",
@@ -250,6 +250,12 @@ def smoke(archive):
         environment = {key: value for key, value in os.environ.items()
                        if key not in ("PYTHONPATH", "PYTHONHOME")}
         environment.update(PATH=str(empty_path), PYTHONDONTWRITEBYTECODE="1")
+        for plugin in ([], ["hook"], ["pack"], ["mcp"]):
+            result = subprocess.run([str(extracted / "guardrailctl"), *plugin, "--client-version"],
+                                    cwd=root, env=dict(environment, HOME=str(root), PATH=str(extracted)),
+                                    capture_output=True, text=True, check=True, timeout=10)
+            if result.stdout.strip() != version:
+                raise ValueError(f"unexpected client version for {plugin}: {result.stdout!r}")
         # sys.executable and both product commands are absolute paths. Go/Node
         # are deliberately unavailable, so a source-build fallback cannot pass.
         subprocess.run([sys.executable, str(extracted / "examples/agent-demo/smoke.py")],
@@ -270,7 +276,7 @@ def main():
         parser.error("invalid release version")
     try:
         archive = Path("dist") / f"open-guardrail-{args.version}-{native_platform()}.tar.gz"
-        smoke(archive)
+        smoke(archive, args.version)
     except (OSError, ValueError, RuntimeError, tarfile.TarError, subprocess.SubprocessError) as error:
         parser.exit(1, f"release smoke failed: {error}\n")
 

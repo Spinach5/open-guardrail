@@ -34,8 +34,17 @@ Make sure the Go binary directory is on `PATH`.
 
 ```sh
 go install ./cmd/guardrailctl ./cmd/guardrailctl-mcp
+guardrailctl mcp --tool promote_artifact --spec ./examples/policies/artifact-check.yaml -- downstream-command args
 guardrailctl mcp --config ./policy.yaml [--server URL] [--run-dir DIR] -- downstream-command args
 ```
+
+Choose either the single-tool form or `--config`. The first exact tool match
+loads the local Spec and connects to a loopback service, starting the managed
+service if needed. The block response includes frozen requirements and
+submission instructions. After submission, explicitly retry in the same
+proxy session with the original arguments and `_guardrail_run_id`. The proxy
+checks the active revision and current decision, then strips the ticket.
+The single-tool form stores only an argument digest and never caches an allow.
 
 The proxy passes ordinary tools through without HTTP calls and gates matching
 or destructive tools using an immutable Run bound to the exact arguments.

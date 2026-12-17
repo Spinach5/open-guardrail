@@ -32,6 +32,7 @@ public dependencies and synthetic data so every adopter can reproduce the same f
 | --- | --- | --- |
 | Application business actions | [business_actions](business_actions/README.md) | Outbound-message and refund Specs with a Python reference callback gate; applications own provider clients, trusted business checks and idempotency |
 | MCP stdio clients | [mcp-proxy](mcp-proxy/README.md) | Selective tool gate with argument-bound Runs, conservative SQL recognition and destructive-tool annotations |
+| Claude Code / Codex CLI local Hooks | [ScenarioPacks](../docs/scenario-packs.md) | Pack installation, independent OCR review, single-branch push verification, multi-pack AND and short-lived manual overrides |
 | pi / DeepSeek Harness | [agent-plugins](agent-plugins/README.md) | Internal preview: native tools and Skill for the isolated file-cleanup scenario |
 | Jenkins | [jenkins](jenkins/README.md) | Synthetic Jenkinsfile, build-context adapter and outer-Agent client using encrypted handoff |
 | GitHub Actions | [github-actions](github-actions/README.md) | Runnable three-check CD release scenario, configurable Spec and assessment command, and independent deployment verification |

@@ -17,13 +17,13 @@ from reference_rules import parse_reference_rules
 PUBLIC_PATHS = (
     "README.md", "CONTRIBUTING.md", "LICENSE*", "NOTICE*", "SECURITY.md",
     "CODE_OF_CONDUCT.md", "MAINTAINERS.md", "third_party", "docs", "examples", "integrations",
-    "scenarios",
+    "scenarios", "packs/registry.json", "packs/*/pack.yaml", "packs/*/spec.yaml",
     ".agents/skills/open-guardrail-demo", "cmd/guardrailctl/README.md",
     "api/openapi/openapi.yaml", "deploy/config.example.yaml",
 )
 PUBLIC_REQUIRED = ("LICENSE", "NOTICE", "SECURITY.md", "CODE_OF_CONDUCT.md",
                    "third_party/go-modules.tsv", "third_party/notices.tsv", "third_party/README.md")
-BINARIES = ("open-guardrail", "guardrailctl")
+BINARIES = ("open-guardrail", "guardrailctl", "guardrailctl-hook", "guardrailctl-pack", "guardrailctl-mcp")
 PUBLIC_REFERENCE_PATTERNS = (rb"[.](?:internal|corp)(?![A-Za-z0-9-])",)
 def forbidden_references(rules_file=None):
     patterns = list(PUBLIC_REFERENCE_PATTERNS)

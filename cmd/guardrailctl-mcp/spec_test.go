@@ -5,9 +5,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/alibaba/open-guardrail/internal/packcmd"
 	"io"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -59,6 +61,10 @@ func TestSpecFlags(t *testing.T) {
 }
 
 func TestLocalSpecProxy(t *testing.T) {
+	t.Run("direct", func(t *testing.T) { exerciseSpec(t, false) })
+	t.Run("template", func(t *testing.T) { exerciseSpec(t, true) })
+}
+func exerciseSpec(t *testing.T, fromPack bool) {
 	ctx := t.Context()
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("OG_MCP_CHILD", "1")
@@ -81,12 +87,43 @@ func TestLocalSpecProxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	repo := t.TempDir()
+	manage := func(action string) {
+		t.Helper()
+		var diag bytes.Buffer
+		if packcmd.Main([]string{action, "artifact-promotion", "--no-setup", "--server", server.URL, "--repo", repo}, io.Discard, &diag) != 0 {
+			t.Fatal(diag.String())
+		}
+	}
+	if fromPack {
+		if err := exec.Command("git", "init", "-q", repo).Run(); err != nil {
+			t.Fatal(err)
+		}
+		manage("install")
+		policy = filepath.Join(repo, ".guardrail", "specs", "artifact-promotion.yaml")
+		actual, err := os.ReadFile(policy)
+		if err != nil || !bytes.Equal(data, actual) {
+			t.Fatal("unexpected installed Spec")
+		}
+		t.Setenv("TMPDIR", repo)
+	}
 	input, write := io.Pipe()
 	read, output := io.Pipe()
 	var diag bytes.Buffer
 	done := make(chan int, 1)
 	go func() {
-		code := ctlcmd.MCPPluginMain([]string{"--server", server.URL, "--tool", "promote_artifact", "--spec", policy, "--run-dir", dir, "--", executable, "-test.run=^TestDownstream$"}, input, output, &diag, resolveSpec)
+		code := 0
+		if fromPack {
+			root := packcmd.NewCommand(output, &diag)
+			root.SetIn(input)
+			root.SetArgs([]string{"mcp", "artifact-promotion", "--server", server.URL, "--repo", repo, "--", executable, "-test.run=^TestDownstream$"})
+			if err := root.Execute(); err != nil {
+				fmt.Fprintln(&diag, err)
+				code = 2
+			}
+		} else {
+			code = ctlcmd.MCPPluginMain([]string{"--server", server.URL, "--tool", "promote_artifact", "--spec", policy, "--run-dir", dir, "--", executable, "-test.run=^TestDownstream$"}, input, output, &diag, resolveSpec)
+		}
 		input.Close()
 		output.Close()
 		done <- code
@@ -126,7 +163,11 @@ func TestLocalSpecProxy(t *testing.T) {
 	if s := call(tool, ""); !strings.Contains(s, "test-report") || !strings.Contains(s, "run submission create") || strings.Contains(s, "ogrt_") {
 		t.Fatal(s)
 	}
-	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
+	pattern := filepath.Join(dir, "*.json")
+	if fromPack {
+		pattern = filepath.Join(repo, "og-mcp-proxy-*", "*.json")
+	}
+	files, _ := filepath.Glob(pattern)
 	if len(files) != 1 {
 		t.Fatal("expected one credential")
 	}
@@ -157,5 +198,16 @@ func TestLocalSpecProxy(t *testing.T) {
 	}
 	if s := call(tool, cred.RunID); !strings.Contains(s, `"count":2`) || strings.Contains(s, "_guardrail_run_id") || !strings.Contains(s, "sha256:fixture") {
 		t.Fatal(s)
+	}
+	if fromPack {
+		for _, op := range []string{"disable", "enable", "remove"} {
+			manage(op)
+			if s := call(tool, cred.RunID); !strings.Contains(s, `"isError":true`) {
+				t.Fatal("obsolete ticket forwarded after " + op)
+			}
+		}
+		if s := call("list_artifacts", ""); !strings.Contains(s, `"count":3`) {
+			t.Fatal(s)
+		}
 	}
 }
