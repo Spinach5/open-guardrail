@@ -166,7 +166,7 @@ func newMCPTestAPI(t *testing.T) (*mcpTestAPI, *httptest.Server) {
 			}
 			api.creates++
 			id := fmt.Sprintf("run_%d", api.creates)
-			run := contract.PolicyRun{Id: id, SceneKey: request.SceneKey, ChangeSet: request.ChangeSet, Status: contract.PolicyRunStatusOPEN}
+			run := contract.PolicyRun{Id: id, PolicyRevisionId: "rev_1", SpecDigest: "digest1", SceneKey: request.SceneKey, ChangeSet: request.ChangeSet, Status: contract.PolicyRunStatusOPEN}
 			api.runs[id] = run
 			w.WriteHeader(http.StatusCreated)
 			_ = json.NewEncoder(w).Encode(map[string]any{"run": run, "submissionCredential": map[string]any{"runId": id, "token": "ogrt_synthetic", "expiresAt": time.Now().Unix() + 900}})
@@ -247,6 +247,64 @@ func TestMCPZeroHTTPPassThrough(t *testing.T) {
 		if err != nil || forward != nil || reply == nil {
 			t.Fatalf("missing/nonstring SQL passed: %s %s %v", forward, reply, err)
 		}
+	}
+}
+
+func TestMCPDirectRule(t *testing.T) {
+	api, server := newMCPTestAPI(t)
+	resolved := 0
+	frozen := MCPSpec{Server: server.URL, Scene: "cleanup", Revision: "rev_1", Digest: "digest1", Requirements: "test-report"}
+	cfg := mcpProxyConfig{directTool: "delete_file", resolve: func(_ context.Context, retry bool) (MCPSpec, error) {
+		resolved++
+		if retry && resolved == 1 {
+			t.Fatal("unexpected retry")
+		}
+		return frozen, nil
+	}}
+	p := newMCPProxy(cfg, t.TempDir())
+	ctx := t.Context()
+	frame := mcpTestCall(1, "delete_file_preview", nil)
+	if f, r, e := p.fromClient(ctx, frame); e != nil || r != nil || !bytes.Equal(f, frame) || resolved != 0 || api.requests != 0 {
+		t.Fatal("unmatched call touched policy or service")
+	}
+	p.destructiveTools["delete_other"] = struct{}{}
+	if rule, why := p.match("delete_other", nil); rule != nil || !strings.Contains(why, "replace --tool and --spec with --config") {
+		t.Fatal(why)
+	}
+	msg := mcpTestBlocked(t, p, map[string]any{"path": "sensitive"})
+	if !strings.Contains(msg, "test-report") || !strings.Contains(msg, "run submission create") || strings.Contains(msg, "sensitive") || bytes.Contains(api.runs["run_1"].ChangeSet, []byte("sensitive")) {
+		t.Fatal("missing guidance or leaked arguments")
+	}
+	args := map[string]any{"path": "sensitive", mcpRunIDArg: "run_1"}
+	mcpTestBlocked(t, p, args)
+	api.allow("run_1")
+	mcpTestBlocked(t, newMCPProxy(cfg, t.TempDir()), args)
+	mcpTestBlocked(t, p, map[string]any{"path": "different", mcpRunIDArg: "run_1"})
+	if f, r, e := p.fromClient(ctx, mcpTestCall(2, "other", args)); e != nil || f != nil || r == nil {
+		t.Fatal("ticket forwarded to another tool")
+	}
+	frozen.Revision = "rev_2"
+	mcpTestBlocked(t, p, args)
+	frozen.Revision = "rev_1"
+	frozen.Digest = "changed"
+	mcpTestBlocked(t, p, args)
+	frozen.Digest = "digest1"
+	run := api.runs["run_1"]
+	run.PolicyRevisionId = "wrong"
+	api.runs["run_1"] = run
+	mcpTestBlocked(t, p, args)
+	run.PolicyRevisionId = "rev_1"
+	api.runs["run_1"] = run
+	f, r, e := p.fromClient(ctx, mcpTestCall(3, "delete_file", args))
+	if e != nil || r != nil || f == nil || bytes.Contains(f, []byte(mcpRunIDArg)) || !bytes.Contains(f, []byte("sensitive")) {
+		t.Fatal("expected one clean retry")
+	}
+	expired := time.Now().Unix() - 1
+	run.DecisionExpiresAt = &expired
+	api.runs["run_1"] = run
+	mcpTestBlocked(t, p, args)
+	if api.creates != 1 {
+		t.Fatal("retry created another Run")
 	}
 }
 
