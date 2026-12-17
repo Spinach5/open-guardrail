@@ -55,14 +55,14 @@ def verify(binaries):
             change = work / "change.json"
             change.write_text(json.dumps({"releaseOrder": business, "batch": 1}))
 
-            def create(name, business_id=business, scene="release-demo", expected=0):
+            def create(name, business_id=business, scene="release-demo", expected=0, operation=None):
                 return cli("run", "create",  "--scene", scene,
                            "--business-id", business_id, "--change-set", str(change),
-                           "--operation-id", name, "--credential-file", str(work / (name + ".json")), expected=expected)
+                           "--operation-id", operation or name, "--credential-file", str(work / (name + ".json")), expected=expected)
 
             first = create("first")
             credential = (work / "first.json").read_bytes()
-            replay = create("retry", expected=5)
+            replay = create("retry", expected=5, operation="first")
             if first["id"] not in replay or (work / "retry.json").exists():
                 raise RuntimeError("Replay did not identify the original Run without reissuing credentials")
             create("first", expected=2)
@@ -72,20 +72,20 @@ def verify(binaries):
             if [item["id"] for item in listing["items"]] != [first["id"]]:
                 raise RuntimeError("Business ID lookup/encoding mismatch")
             change.write_text('{"releaseOrder":"different content"}')
-            conflict = create("conflict", expected=5)
-            if "BUSINESS_ID_CONFLICT" not in conflict or (work / "conflict.json").exists():
+            conflict = create("conflict", expected=5, operation="first")
+            if "IDEMPOTENCY_CONFLICT" not in conflict or (work / "conflict.json").exists():
                 raise RuntimeError("Conflicting content was not rejected")
             change.write_text(json.dumps({"releaseOrder": business, "batch": 1}))
             other = create("other-scene", scene="other-release")
             if other["id"] == first["id"]:
                 raise RuntimeError("Business ID leaked across scene boundaries")
-            # Distinct operation IDs and output files emulate independent callers.
+            # Independent callers retry one operation using distinct output files.
             # Exactly one request receives the one-time credential.
             def concurrent(index):
                 name = "parallel-" + str(index)
                 result = subprocess.run([str(binaries / "guardrailctl"), "--format", "json", "run", "create", "--server", origin,
                                           "--scene", "release-demo", "--business-id", "release-43",
-                                         "--change-set", str(change), "--operation-id", name,
+                                         "--change-set", str(change), "--operation-id", "parallel",
                                          "--credential-file", str(work / (name + ".json"))],
                                         cwd=work, env=environment, capture_output=True, text=True, timeout=40)
                 return name, result
@@ -93,7 +93,7 @@ def verify(binaries):
                 results = list(executor.map(concurrent, range(8)))
             winners = [(name, json.loads(result.stdout)) for name, result in results if result.returncode == 0]
             if len(winners) != 1:
-                raise RuntimeError("Concurrent business ID creation did not have one winner")
+                raise RuntimeError("Concurrent same-key creation did not have one winner")
             winner = winners[0][1]["id"]
             for name, result in results:
                 if result.returncode != 0 and (result.returncode != 5 or winner not in result.stderr or (work / (name + ".json")).exists()):
@@ -108,7 +108,7 @@ def verify(binaries):
             terminal = cli("run", "list",  "--scene", "release-demo", "--business-id", business, "--status", "FINISHED")
             if len(terminal["items"]) != 1 or terminal["items"][0]["decision"] != "DENY":
                 raise RuntimeError("Terminal business lookup failed")
-            replay = create("terminal-retry", expected=5)
+            replay = create("terminal-retry", expected=5, operation="first")
             if first["id"] not in replay or "rotate-credential" in replay:
                 raise RuntimeError("Terminal replay gave invalid recovery guidance")
             report = work / "report.json"
@@ -128,8 +128,8 @@ def verify(binaries):
             expiry = cli("run", "list",  "--scene", "release-demo", "--business-id", "release-44", "--status", "EXPIRED")
             if len(expiry["items"]) != 1 or expiry["items"][0]["id"] != expired["id"]:
                 raise RuntimeError("Expired business ID lookup failed")
-            create("expiry-retry", business_id="release-44", expected=5)
-            fresh = create("new-attempt", business_id="release-45")
+            create("expiry-retry", business_id="release-44", expected=5, operation="expiry")
+            fresh = create("new-attempt", business_id="release-44")
             if fresh["id"] == expired["id"]:
                 raise RuntimeError("New attempt reused the expired Run")
             print(json.dumps({"result":"PASS", "checks":["exact-encoded-lookup","credential-preservation","conflict",

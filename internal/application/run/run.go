@@ -10,7 +10,6 @@ var (
 	ErrSpecNotPublished    = errors.New("Scene has no active Policy Revision")
 	ErrSpecInvalid         = errors.New("selected draft Spec is invalid")
 	ErrIdempotencyConflict = errors.New("idempotency key was already used for another request")
-	ErrBusinessIDConflict  = errors.New("business ID was already used for another Run request")
 	ErrCompleted           = errors.New("Run is already finished")
 	ErrExpired             = errors.New("Run has expired")
 	ErrUnauthorized        = errors.New("Run credential rejected")

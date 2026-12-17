@@ -100,7 +100,7 @@ func (s *Service) Create(ctx context.Context, scope Scope, input CreateInput) (P
 	var plugins ScenePlugins
 	if s.scenePlugins != nil {
 		// Exact retries never re-query mutable external business state.
-		existing, err := s.repository.ReplayPolicyRun(ctx, scope, input.IdempotencyKey, input.SceneKey, input.BusinessID, requestDigest, s.now().Unix())
+		existing, err := s.repository.ReplayPolicyRun(ctx, scope, input.IdempotencyKey, requestDigest, s.now().Unix())
 		if err == nil {
 			return existing, false, "", nil
 		}

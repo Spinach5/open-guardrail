@@ -486,8 +486,6 @@ func (s *server) modelRunError(w http.ResponseWriter, r *http.Request, err error
 		writeError(w, r, http.StatusServiceUnavailable, "RESOURCE_RESOLVER_UNAVAILABLE", "Business resources could not be resolved")
 	case errors.Is(err, runapp.ErrIdempotencyConflict):
 		writeError(w, r, http.StatusConflict, "IDEMPOTENCY_CONFLICT", "Idempotency key has different content")
-	case errors.Is(err, runapp.ErrBusinessIDConflict):
-		writeError(w, r, http.StatusConflict, "BUSINESS_ID_CONFLICT", "Business ID has different content")
 	case errors.Is(err, runapp.ErrBaseSubmissionMismatch):
 		writeError(w, r, http.StatusConflict, "BASE_SUBMISSION_MISMATCH", "Submission baseline changed")
 	case errors.Is(err, runapp.ErrCompleted):

@@ -137,4 +137,4 @@ guardrailctl run submission get "$RUN_ID" "$SUBMISSION_ID"
 
 筛查会保留已接受文本及其重试身份。调用方仍必须在提交前清除秘密，因为自由文本筛查不是通用的数据防泄漏系统。管理 UI 可以列出和检查 Run，不暴露凭据，也不接受 Submission。字段及错误码见 [OpenAPI 契约](../../api/openapi/openapi.yaml)。
 
-通过 `guardrailctl run create|list --business-id ID` 或控制台 Runs 筛选关联业务评估。[发布单关联示例](../../examples/business-id/README.zh-CN.md)说明重放、凭据处理和终态查询约束。
+通过 `guardrailctl run create|list --business-id ID` 或控制台 Runs 筛选同一业务的多次评估。重试创建时复用幂等键，核对决策时使用具体 Run ID。[发布单关联示例](../../examples/business-id/README.zh-CN.md)说明重放、凭据处理和终态查询约束。

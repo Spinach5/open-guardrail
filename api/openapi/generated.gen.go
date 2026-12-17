@@ -606,7 +606,7 @@ type CreatePolicyRequest struct {
 
 // CreatePolicyRunRequest defines model for CreatePolicyRunRequest.
 type CreatePolicyRunRequest struct {
-	// BusinessId Optional caller-owned immutable business correlation ID. Unique within the default Project and Scene and permanently bound to one Run, including after FINISHED or EXPIRED. Use a new value for a new Run attempt. Leading or trailing whitespace is rejected.
+	// BusinessId Optional caller-owned immutable business correlation ID. Multiple Runs can share this value. Use Idempotency-Key to deduplicate creation requests. Leading or trailing whitespace is rejected.
 	BusinessId *string         `json:"businessId,omitempty"`
 	ChangeSet  json.RawMessage `json:"changeSet"`
 
@@ -1229,7 +1229,7 @@ type ListManagedPolicyRunsParams struct {
 	// CreatedBy Optional exact actor recorded when the Run was created.
 	CreatedBy *RunCreatorFilter `form:"createdBy,omitempty" json:"createdBy,omitempty"`
 
-	// BusinessId Optional exact caller-owned business correlation ID, permanently bound to one Run. Combine with sceneKey for one Run.
+	// BusinessId Optional exact business correlation ID. Multiple Runs can match even within a Scene.
 	BusinessId    *RunBusinessIDFilter    `form:"businessId,omitempty" json:"businessId,omitempty"`
 	ReferenceKind *RunReferenceKindFilter `form:"referenceKind,omitempty" json:"referenceKind,omitempty"`
 	ReferenceId   *RunReferenceIDFilter   `form:"referenceId,omitempty" json:"referenceId,omitempty"`
@@ -1339,7 +1339,7 @@ type ListPolicyRunsParams struct {
 	// CreatedBy Optional exact actor recorded when the Run was created.
 	CreatedBy *RunCreatorFilter `form:"createdBy,omitempty" json:"createdBy,omitempty"`
 
-	// BusinessId Optional exact caller-owned business correlation ID, permanently bound to one Run. Combine with sceneKey for one Run.
+	// BusinessId Optional exact business correlation ID. Multiple Runs can match even within a Scene.
 	BusinessId    *RunBusinessIDFilter    `form:"businessId,omitempty" json:"businessId,omitempty"`
 	ReferenceKind *RunReferenceKindFilter `form:"referenceKind,omitempty" json:"referenceKind,omitempty"`
 	ReferenceId   *RunReferenceIDFilter   `form:"referenceId,omitempty" json:"referenceId,omitempty"`
@@ -1714,19 +1714,19 @@ type ClientInterface interface {
 
 	// ListPolicyRuns performs a GET /runtime/v1alpha1/runs (the `ListPolicyRuns` operationId) request.
 	//
-	// List Runs in the default project. sceneKey and businessId together select at most one Run.
+	// List Runs in the default project. Filter by sceneKey and businessId to list all matching Runs.
 	ListPolicyRuns(ctx context.Context, params *ListPolicyRunsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreatePolicyRunWithBody performs a POST /runtime/v1alpha1/runs (the `CreatePolicyRun` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Same Idempotency-Key or same businessId and content replays without reissuing the credential. A businessId remains bound to its Run after FINISHED or EXPIRED; use a new businessId for a new Run attempt.
+	// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Within a workspace and project, retry the same request with the same Idempotency-Key to replay the Run without reissuing its credential. Different content under that key returns 409 IDEMPOTENCY_CONFLICT. Use a new key for another Run, even with the same businessId.
 	CreatePolicyRunWithBody(ctx context.Context, params *CreatePolicyRunParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreatePolicyRun performs a POST /runtime/v1alpha1/runs (the `CreatePolicyRun` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Same Idempotency-Key or same businessId and content replays without reissuing the credential. A businessId remains bound to its Run after FINISHED or EXPIRED; use a new businessId for a new Run attempt.
+	// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Within a workspace and project, retry the same request with the same Idempotency-Key to replay the Run without reissuing its credential. Different content under that key returns 409 IDEMPOTENCY_CONFLICT. Use a new key for another Run, even with the same businessId.
 	CreatePolicyRun(ctx context.Context, params *CreatePolicyRunParams, body CreatePolicyRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPolicyRun performs a GET /runtime/v1alpha1/runs/{runId} (the `GetPolicyRun` operationId) request.
@@ -2473,7 +2473,7 @@ func (c *Client) GetReadiness(ctx context.Context, reqEditors ...RequestEditorFn
 
 // ListPolicyRuns performs a GET /runtime/v1alpha1/runs (the `ListPolicyRuns` operationId) request.
 //
-// List Runs in the default project. sceneKey and businessId together select at most one Run.
+// List Runs in the default project. Filter by sceneKey and businessId to list all matching Runs.
 func (c *Client) ListPolicyRuns(ctx context.Context, params *ListPolicyRunsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListPolicyRunsRequest(c.Server, params)
 	if err != nil {
@@ -2489,7 +2489,7 @@ func (c *Client) ListPolicyRuns(ctx context.Context, params *ListPolicyRunsParam
 // CreatePolicyRunWithBody performs a POST /runtime/v1alpha1/runs (the `CreatePolicyRun` operationId) request,
 // with any type of body and a specified content type.
 //
-// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Same Idempotency-Key or same businessId and content replays without reissuing the credential. A businessId remains bound to its Run after FINISHED or EXPIRED; use a new businessId for a new Run attempt.
+// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Within a workspace and project, retry the same request with the same Idempotency-Key to replay the Run without reissuing its credential. Different content under that key returns 409 IDEMPOTENCY_CONFLICT. Use a new key for another Run, even with the same businessId.
 func (c *Client) CreatePolicyRunWithBody(ctx context.Context, params *CreatePolicyRunParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreatePolicyRunRequestWithBody(c.Server, params, contentType, body)
 	if err != nil {
@@ -2505,7 +2505,7 @@ func (c *Client) CreatePolicyRunWithBody(ctx context.Context, params *CreatePoli
 // CreatePolicyRun performs a POST /runtime/v1alpha1/runs (the `CreatePolicyRun` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Same Idempotency-Key or same businessId and content replays without reissuing the credential. A businessId remains bound to its Run after FINISHED or EXPIRED; use a new businessId for a new Run attempt.
+// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Within a workspace and project, retry the same request with the same Idempotency-Key to replay the Run without reissuing its credential. Different content under that key returns 409 IDEMPOTENCY_CONFLICT. Use a new key for another Run, even with the same businessId.
 func (c *Client) CreatePolicyRun(ctx context.Context, params *CreatePolicyRunParams, body CreatePolicyRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreatePolicyRunRequest(c.Server, params, body)
 	if err != nil {
@@ -5399,7 +5399,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListPolicyRunsWithResponse performs a GET /runtime/v1alpha1/runs (the `ListPolicyRuns` operationId) request.
 	//
-	// List Runs in the default project. sceneKey and businessId together select at most one Run.
+	// List Runs in the default project. Filter by sceneKey and businessId to list all matching Runs.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	ListPolicyRunsWithResponse(ctx context.Context, params *ListPolicyRunsParams, reqEditors ...RequestEditorFn) (*ListPolicyRunsResponse, error)
@@ -5407,7 +5407,7 @@ type ClientWithResponsesInterface interface {
 	// CreatePolicyRunWithBodyWithResponse performs a POST /runtime/v1alpha1/runs (the `CreatePolicyRun` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Same Idempotency-Key or same businessId and content replays without reissuing the credential. A businessId remains bound to its Run after FINISHED or EXPIRED; use a new businessId for a new Run attempt.
+	// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Within a workspace and project, retry the same request with the same Idempotency-Key to replay the Run without reissuing its credential. Different content under that key returns 409 IDEMPOTENCY_CONFLICT. Use a new key for another Run, even with the same businessId.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	CreatePolicyRunWithBodyWithResponse(ctx context.Context, params *CreatePolicyRunParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePolicyRunResponse, error)
@@ -5415,7 +5415,7 @@ type ClientWithResponsesInterface interface {
 	// CreatePolicyRunWithResponse performs a POST /runtime/v1alpha1/runs (the `CreatePolicyRun` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Same Idempotency-Key or same businessId and content replays without reissuing the credential. A businessId remains bound to its Run after FINISHED or EXPIRED; use a new businessId for a new Run attempt.
+	// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Within a workspace and project, retry the same request with the same Idempotency-Key to replay the Run without reissuing its credential. Different content under that key returns 409 IDEMPOTENCY_CONFLICT. Use a new key for another Run, even with the same businessId.
 	CreatePolicyRunWithResponse(ctx context.Context, params *CreatePolicyRunParams, body CreatePolicyRunJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePolicyRunResponse, error)
 
 	// GetPolicyRunWithResponse performs a GET /runtime/v1alpha1/runs/{runId} (the `GetPolicyRun` operationId) request.
@@ -8768,7 +8768,7 @@ func (c *ClientWithResponses) GetReadinessWithResponse(ctx context.Context, reqE
 
 // ListPolicyRunsWithResponse performs a GET /runtime/v1alpha1/runs (the `ListPolicyRuns` operationId) request.
 //
-// List Runs in the default project. sceneKey and businessId together select at most one Run.
+// List Runs in the default project. Filter by sceneKey and businessId to list all matching Runs.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) ListPolicyRunsWithResponse(ctx context.Context, params *ListPolicyRunsParams, reqEditors ...RequestEditorFn) (*ListPolicyRunsResponse, error) {
@@ -8782,7 +8782,7 @@ func (c *ClientWithResponses) ListPolicyRunsWithResponse(ctx context.Context, pa
 // CreatePolicyRunWithBodyWithResponse performs a POST /runtime/v1alpha1/runs (the `CreatePolicyRun` operationId) request,
 // with any type of body and a specified content type.
 //
-// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Same Idempotency-Key or same businessId and content replays without reissuing the credential. A businessId remains bound to its Run after FINISHED or EXPIRED; use a new businessId for a new Run attempt.
+// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Within a workspace and project, retry the same request with the same Idempotency-Key to replay the Run without reissuing its credential. Different content under that key returns 409 IDEMPOTENCY_CONFLICT. Use a new key for another Run, even with the same businessId.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) CreatePolicyRunWithBodyWithResponse(ctx context.Context, params *CreatePolicyRunParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePolicyRunResponse, error) {
@@ -8796,7 +8796,7 @@ func (c *ClientWithResponses) CreatePolicyRunWithBodyWithResponse(ctx context.Co
 // CreatePolicyRunWithResponse performs a POST /runtime/v1alpha1/runs (the `CreatePolicyRun` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Same Idempotency-Key or same businessId and content replays without reissuing the credential. A businessId remains bound to its Run after FINISHED or EXPIRED; use a new businessId for a new Run attempt.
+// Creates from the Scene default active Revision unless an explicit Revision or resource binding selects another Revision. Within a workspace and project, retry the same request with the same Idempotency-Key to replay the Run without reissuing its credential. Different content under that key returns 409 IDEMPOTENCY_CONFLICT. Use a new key for another Run, even with the same businessId.
 func (c *ClientWithResponses) CreatePolicyRunWithResponse(ctx context.Context, params *CreatePolicyRunParams, body CreatePolicyRunJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePolicyRunResponse, error) {
 	rsp, err := c.CreatePolicyRun(ctx, params, body, reqEditors...)
 	if err != nil {
