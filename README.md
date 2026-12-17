@@ -121,7 +121,7 @@ The same scenario-agnostic policy, evidence, and decision contract powers local 
 | --- | --- |
 | **Coding Agent Hooks (`guardrailctl hook`)** — `PreToolUse` gates for Claude Code and Codex CLI via Scenario Packs or direct project command rules | [Local ScenarioPacks](docs/scenario-packs.md) |
 | Check stdio tool calls against their exact arguments | [MCP proxy](integrations/mcp-proxy/README.md) |
-| Explore the built-in single-branch push review and artifact promotion examples | [ScenarioPack registry](packs/registry.json) |
+| Explore the built-in ScenarioPacks | [ScenarioPack registry](packs/registry.json) and [pack guide](packs/README.md) |
 | Verify a release decision in a separate deployment job | [GitHub Actions](integrations/github-actions/README.md) |
 | **Production First-Batch Rollout** — Correlate metrics, error logs, code changes, and simulated order states to decide whether to proceed with the next batch ([30s GIF](docs/media/first-batch-run.en.gif)) | [Agent demo](examples/agent-demo/README.md) |
 | **Jenkins / Argo Rollouts** — Simulated delivery pipeline gates | [Jenkins](integrations/jenkins/README.md) · [Argo Rollouts](integrations/argo/README.md) |

@@ -1,0 +1,44 @@
+apiVersion: guardrail.open/v1alpha1
+kind: GuardrailSpec
+metadata:
+  name: test-integrity-gate
+spec:
+  description: Check that a proposed commit preserves meaningful test coverage.
+  instructions: >-
+    Assess the exact staged change in the repository before it is committed.
+    Do not create or amend the commit during assessment. Inspect the staged
+    diff, the before and after contents of every changed test, and the
+    production code those tests exercise. Treat passing test output as
+    supporting evidence only: confirm that assertions still detect the
+    behavior they claim to test. Identify removed, skipped, disabled,
+    narrowed or trivially rewritten tests, and distinguish a deliberate
+    replacement with equal or stronger behavioral coverage from a coverage
+    regression. Use UNKNOWN when the staged diff, prior test contents, test
+    scope or relevant results cannot be inspected reliably. Record the
+    observed change identity, file paths and test results in the evidence.
+  validForSeconds: 300
+  checks:
+    - id: test-integrity
+      displayName: Test integrity
+      description: Protect behavioral test coverage from deletion, skipping or weakening.
+      instructions: >-
+        Compare each changed test with its previous version. Confirm every
+        removed test, assertion or test case is either intentionally replaced
+        by equivalent or stronger behavioral coverage or no longer applicable
+        because the referenced behavior is removed. Check that disabled or
+        skipped tests have a justified, explicitly recorded reason and do not
+        hide changed behavior. Inspect production changes for behavior that
+        lost its remaining test coverage. Do not approve a change solely
+        because the test command exits successfully or a test still has the
+        same name.
+      criteria:
+        pass: Changed tests preserve or strengthen behavioral assertions and every removed or skipped test has equivalent replacement coverage or a justified removal
+        block: A changed test deletes, skips, disables or weakens meaningful assertions without equivalent replacement coverage, or a production change removes existing test coverage
+        unknown: The staged diff, before or after test contents, or the relevant test scope cannot be inspected reliably
+      evidenceRequirements:
+        - id: staged-change
+          description: Base commit, staged diff digest or exact changed paths, test command scope, source and observation time
+          appliesToVerdicts: [PASS, BLOCKED, UNKNOWN]
+        - id: test-preservation
+          description: Before and after mapping for each changed test, preserved or replaced assertions, and relevant observed test results or verification gaps
+          appliesToVerdicts: [PASS, BLOCKED, UNKNOWN]

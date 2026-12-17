@@ -121,7 +121,7 @@ https://github.com/user-attachments/assets/917ff03c-3c23-43cd-b443-223a0642900b
 | --- | --- |
 | **Coding Agent Hook（`guardrailctl hook`）** — 面向 Claude Code / Codex CLI 的 `PreToolUse` 门禁，支持场景包与直接项目命令护栏 | [本地场景包](scenario-packs.zh-CN.md) |
 | 按实际参数检查 stdio 工具调用 | [MCP 代理](../../integrations/mcp-proxy/README.md) |
-| 查看单分支推送评审和制品晋级的内置场景示例 | [场景包清单](../../packs/registry.json) |
+| 查看内置场景包 | [场景包清单](../../packs/registry.json)与[场景包指南](../../packs/README.md) |
 | 在独立的部署任务中复核发布决策 | [GitHub Actions](../../integrations/github-actions/README.md) |
 | **生产首批发布复核** — 结合监控指标、错误日志、代码 Diff 与模拟订单状态，判断是否继续下一批发布（[30 秒动图](../media/first-batch-run.gif) · [MP4](../media/first-batch-run.mp4)） | [Agent 示例](../../examples/agent-demo/README.md) |
 | **Jenkins / Argo Rollouts** — 用模拟数据体验交付流水线门禁 | [Jenkins](../../integrations/jenkins/README.md) · [Argo Rollouts](../../integrations/argo/README.md) |

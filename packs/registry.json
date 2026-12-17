@@ -16,6 +16,14 @@
       "trustTier": "declarative",
       "description": "Check an immutable artifact and target before promotion",
       "source": "builtin:artifact-promotion"
+    },
+    {
+      "name": "test-integrity-gate",
+      "version": "0.1.0",
+      "channels": ["hook"],
+      "trustTier": "declarative",
+      "description": "Detect deleted, skipped or weakened tests before a git commit",
+      "source": "builtin:test-integrity-gate"
     }
   ]
 }

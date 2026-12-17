@@ -1,0 +1,23 @@
+apiVersion: guardrail.open/v1alpha1
+kind: ScenarioPack
+metadata:
+  name: test-integrity-gate
+  version: 0.1.0
+  description: Detect deleted, skipped or weakened tests before a git commit
+  author: alibaba/open-guardrail
+  channels: [hook]
+trust:
+  tier: declarative
+scene:
+  key: test-integrity-gate
+  name: Test integrity
+  specFile: spec.yaml
+trigger:
+  hook:
+    clients: [claude-code, codex]
+    matchCommand: git commit
+evaluator:
+  type: manual
+userFiles:
+  - source: spec.yaml
+    target: .guardrail/specs/test-integrity-gate.yaml
