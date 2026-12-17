@@ -23,8 +23,10 @@ Scene create 初始化新的 Scene。已有 Policy 可先用 `policy draft save 
 
 ## MCP 标准输入输出代理
 
+在仓库根目录安装同一版本的 CLI 和插件，确保 Go 的二进制安装目录在 `PATH` 中。
+
 ```sh
-go install github.com/alibaba/open-guardrail/cmd/guardrailctl-mcp@latest
+go install ./cmd/guardrailctl ./cmd/guardrailctl-mcp
 guardrailctl mcp --config ./policy.yaml [--server URL] [--run-dir DIR] -- downstream-command args
 ```
 
