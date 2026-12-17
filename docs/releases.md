@@ -31,13 +31,16 @@ awk -v name="$release_archive" '$2 == name { print }' SHA256SUMS | sha256sum -c 
 
 Choose the version and platform you downloaded. For publisher authentication, follow
 [provenance verification](#verify-release-provenance). Extract the verified native
-archive into an empty directory and run `./open-guardrail serve`; initialize the
-console directly in the browser. Use a persistent `--data-dir` for data you want to keep.
+archive into an empty directory and run `./open-guardrail serve`. With alpha.1,
+follow [native installation](native-install.md) to initialize an administrator
+and use the matching CLI. Development builds use [direct access](access.md).
+Use a persistent `--data-dir` for data you want to keep.
 
 The older `alpha.0` detached-checksum layout is described in its
 [versioned verification guide](https://github.com/alibaba/open-guardrail/blob/v0.1.0-alpha.0/docs/releases.md).
 
-For an interactive trial from the extraction root:
+For an interactive trial from the extraction root, set and confirm a temporary
+console password when prompted by alpha.1. The cleanup Demo page itself needs no login.
 
 ```sh
 python3 examples/cleanup-demo/demo.py
@@ -63,16 +66,17 @@ To inspect those Runs in the browser before cleanup, use:
 python3 examples/agent-demo/smoke.py --keep-running
 ```
 
-Open the printed URL directly
-as `demo`. Select **Runs** to inspect the four records. Keep the terminal open;
-Ctrl-C stops the temporary service and removes its data and credentials.
+With `v0.1.0-alpha.1`, set and confirm a temporary password when prompted by
+`--keep-running`. Open the printed console URL and sign in as `demo` with that
+password. Development builds open the console without signing in.
+Select **Runs** to inspect the four records. Keep the terminal open while
+inspecting them. Ctrl-C stops the service and removes its data and credentials.
 Use Python 3.9+ for the demo. Release assembly still requires Python 3.12+. See
 [troubleshooting](getting-started.md#troubleshooting) for dependency and startup
 problems.
 
 The test uses the packaged binaries and fixtures. It does not invoke a model,
-Jenkins Controller or age encryption. The Agent demo skill is available for a
-separate reasoning-based trial; see [the demo guide](../examples/agent-demo/README.md).
+Jenkins Controller or age encryption. For a separate reasoning-based trial, see the [demo guide](../examples/agent-demo/README.md) bundled with your version.
 
 ## Public artifact verification policy
 
@@ -220,6 +224,14 @@ with Go and Node absent from PATH. It exercises the actual packaged assets rathe
 than falling back to source. Other platform binaries are cross-compiled; their
 execution still requires native runners. CI performs this check before uploading
 build artifacts. This workflow does not publish a Release or Tag.
+
+On the development branch, the same check runs the packaged first-batch demo
+with scripted verdicts for a failed write (`BLOCKED / DENY`), healthy data
+(`PASS / ALLOW`) and unavailable logs (`UNKNOWN / DENY`). Each case checks that
+metrics and alerts cover both first-batch instances and that submission fails
+until alerts have been queried. After shutdown, the test reopens each report
+and compares the Run, check verdict, evidence digests and saved observations
+with the accepted submission and query results. It does not evaluate a model.
 `make public-release VERSION=<version>` (also `make release`) separately checks
 required tracked public assets, a non-placeholder module path and dependency
 inventory status before assembly.

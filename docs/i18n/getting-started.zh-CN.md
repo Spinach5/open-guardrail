@@ -2,6 +2,8 @@
 
 首批机器上线后，让你的 AI 编程助手按 Spec 依次排查监控、日志和告警，再决定下一批能否继续发布。[观看 30 秒回放](../media/first-batch-run.mp4)
 
+如果下载的是 **v0.1.0-alpha.1**，请按[原生安装指南](native-install.zh-CN.md)初始化管理员、运行清理示例和使用 CLI。下方的首批检查需要更新的版本。
+
 ## 跑一遍首批检查
 
 在你的 AI 编程助手（如 Claude Code、Cursor、Codex、Antigravity 等）中打开包含 `examples/agent-demo/first_batch.py` 的仓库目录（需提前备好 Make、Python 3.9+ 及 `go.mod` 指定的 Go 版本），直接发送下面这句话：
@@ -47,7 +49,11 @@ python3 examples/cleanup-demo/demo.py
 3. 删除工具重新读取 Run 和已接受证据，核验身份与有效期，只删除批准的临时文件。
 4. 在页面检查两个 Run。恢复文件、修改选择或批次上限，再次运行以比较实际结果。
 
-检查记录时保持终端开启。Ctrl-C 停止服务，移除临时数据和凭据。原始 Recovery 契约自检命令为 `python3 examples/agent-demo/smoke.py`，默认立即退出并清理；加上 `--keep-running` 可保留记录供浏览器查看，直到按 Ctrl-C。需要持久数据或自己的策略时，使用下述操作流程。
+检查记录时保持终端开启。Ctrl-C 停止服务，移除临时数据和凭据。
+
+原始 Recovery 契约自检命令为 `python3 examples/agent-demo/smoke.py`，默认立即退出并清理；加上 `--keep-running` 可保留记录供浏览器查看，直到按 Ctrl-C。
+
+使用 `v0.1.0-alpha.1` 时，按 `--keep-running` 的提示设置并确认临时密码，打开终端输出的控制台地址，用 `demo` 和该密码登录。开发版可直接访问。需要持久数据或自己的策略时，使用下述操作流程。
 
 ## 接入你自己的工作流
 

@@ -2,6 +2,9 @@
 
 After the first batch deploys, have your coding agent follow the Spec and inspect metrics, logs and alerts before the next batch proceeds. [Watch the 30-second run](media/first-batch-run.mp4)
 
+Downloaded **v0.1.0-alpha.1**? Follow the [native installation guide](native-install.md)
+for its administrator setup, cleanup demo and CLI. The first-batch check below requires a newer build.
+
 ## Run the first-batch check
 
 With Make, Python 3.9+ and the Go version in `go.mod` installed, open the checkout containing `examples/agent-demo/first_batch.py` in your coding agent (such as Claude Code, Cursor, Codex, or Antigravity) and send this message.
@@ -66,7 +69,9 @@ Leave the terminal open while inspecting the records. Ctrl-C stops the service
 and removes its temporary data and credentials. The original Recovery contract
 self-check is available with `python3 examples/agent-demo/smoke.py`; it exits
 and cleans up immediately. Its `--keep-running` option preserves the records for
-browser inspection until Ctrl-C.
+browser inspection until Ctrl-C. With `v0.1.0-alpha.1`, set a temporary password
+when prompted by `--keep-running` and sign in to the printed console URL as
+`demo` with that password. Development builds require no sign-in.
 Use the walkthrough below when you want persistent data or your own policy.
 
 ## Connect to your own workflow

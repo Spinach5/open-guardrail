@@ -3,6 +3,8 @@ package storage
 import (
 	"context"
 	"errors"
+	"os"
+	"os/exec"
 	"slices"
 	"testing"
 	"time"
@@ -20,10 +22,15 @@ func TestResourceAdminInheritanceAndIsolation(t *testing.T) {
 }
 
 func TestSQLiteSceneDatetimeRoundTripInNonUTCZone(t *testing.T) {
-	t.Setenv("TZ", "Asia/Shanghai")
-	previousLocal := time.Local
-	time.Local = time.FixedZone("UTC+8", 8*3600)
-	defer func() { time.Local = previousLocal }()
+	// Start with a non-UTC local zone without racing other goroutines using time.Now.
+	if os.Getenv("TZ") != "Asia/Shanghai" {
+		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^"+t.Name()+"$")
+		cmd.Env = append(os.Environ(), "TZ=Asia/Shanghai")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("non-UTC SQLite test: %v\n%s", err, output)
+		}
+		return
+	}
 
 	store := identityStore(t, "sqlite")
 	ctx := context.Background()
@@ -41,7 +48,7 @@ func TestSQLiteSceneDatetimeRoundTripInNonUTCZone(t *testing.T) {
 		t.Fatal(err)
 	}
 	instant := time.Unix(*created.Scene.CreatedAt, 0)
-	want := instant.In(time.Local).Format("2006-01-02 15:04:05")
+	want := instant.In(time.FixedZone("UTC+8", 8*3600)).Format("2006-01-02 15:04:05")
 	if raw != want || raw == instant.UTC().Format("2006-01-02 15:04:05") {
 		t.Fatalf("SQLite stored %q, want non-UTC wall time %q", raw, want)
 	}
