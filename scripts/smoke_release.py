@@ -240,6 +240,10 @@ def smoke(archive, version):
                      "scenarios/file-cleanup/skills/guardrail-cleanup/SKILL.md",
                      "examples/cleanup-demo/index.html",
                      "examples/policies/recovery.yaml", "integrations/jenkins/agent_client.py",
+                     "skills/open-guardrail/SKILL.md",
+                     "skills/open-guardrail/references/runs-and-submissions.md",
+                     "skills/open-guardrail/references/scenes-and-bindings.md",
+                     "skills/open-guardrail/references/spec-authoring.md",
                      ".agents/skills/open-guardrail-demo/SKILL.md"):
             if not (extracted / name).is_file():
                 raise ValueError(f"missing release asset: {name}")

@@ -1,5 +1,7 @@
 # Install the native preview
 
+For the alpha.2 candidate, see [upgrade and smoke tests](upgrade-alpha.2.md).
+
 This guide covers **v0.1.0-alpha.1**. The server and CLI run directly on
 Linux or macOS without Go, Node.js or Python. The optional demo needs Python 3.9+.
 

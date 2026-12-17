@@ -14,15 +14,23 @@ import tempfile
 from reference_rules import parse_reference_rules
 
 
+CLI_SKILL_FILES = (
+    "skills/open-guardrail/SKILL.md",
+    "skills/open-guardrail/references/runs-and-submissions.md",
+    "skills/open-guardrail/references/scenes-and-bindings.md",
+    "skills/open-guardrail/references/spec-authoring.md",
+)
 PUBLIC_PATHS = (
     "README.md", "CONTRIBUTING.md", "LICENSE*", "NOTICE*", "SECURITY.md",
     "CODE_OF_CONDUCT.md", "MAINTAINERS.md", "third_party", "docs", "examples", "integrations",
     "scenarios", "packs/registry.json", "packs/*/pack.yaml", "packs/*/spec.yaml",
+    *CLI_SKILL_FILES,
     ".agents/skills/open-guardrail-demo", "cmd/guardrailctl/README.md",
     "api/openapi/openapi.yaml", "deploy/config.example.yaml",
 )
 PUBLIC_REQUIRED = ("LICENSE", "NOTICE", "SECURITY.md", "CODE_OF_CONDUCT.md",
-                   "third_party/go-modules.tsv", "third_party/notices.tsv", "third_party/README.md")
+                   "third_party/go-modules.tsv", "third_party/notices.tsv", "third_party/README.md",
+                   *CLI_SKILL_FILES)
 BINARIES = ("open-guardrail", "guardrailctl", "guardrailctl-hook", "guardrailctl-pack", "guardrailctl-mcp")
 PUBLIC_REFERENCE_PATTERNS = (rb"[.](?:internal|corp)(?![A-Za-z0-9-])",)
 def forbidden_references(rules_file=None):

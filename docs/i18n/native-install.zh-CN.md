@@ -1,5 +1,7 @@
 # 安装原生预览版
 
+使用 alpha.2 候选包时，请查看[升级与验收指南](upgrade-alpha.2.zh-CN.md)。
+
 本页介绍已发布的 **v0.1.0-alpha.1**。服务与 CLI 可直接在 Linux 或 macOS 运行，无需 Go、Node.js 或 Python。可选 Demo 需要 Python 3.9+。
 
 ## 选择平台下载

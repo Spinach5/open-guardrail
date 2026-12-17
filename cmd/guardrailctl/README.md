@@ -113,10 +113,13 @@ the exact assessment before execution.
 Reuse the same `--operation-id` and input for retries, including after a timeout.
 Omitting the flag generates a fresh key per invocation. A different operation ID
 creates a new Run even after completion or expiry. Changed input under the same
-operation ID returns `IDEMPOTENCY_CONFLICT` (exit 5). An exact replay also exits
-5 and reports the original Run ID without issuing a new credential. The CLI
-never overwrites the credential file. Rotate a lost credential only for an OPEN
-Run. Rotation invalidates the old credential.
+operation ID returns `IDEMPOTENCY_CONFLICT` (exit 5). If output was lost, preserve the original
+credential file and check its `server` and `runId` locally without printing the token.
+An existing output path exits 2 before the creation POST. If the Run ID is
+unknown, keep the original key and input and use a fresh `--credential-file` path.
+A server replay exits 5 with the original Run ID and no new credential.
+Read back that Run before rotating a lost credential. Only OPEN Runs support
+rotation, which invalidates the old credential.
 
 The console's Runs page supports exact business-ID filtering, shareable filter
 URLs and display in both the list and detail. Select a matching Run to inspect

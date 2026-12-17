@@ -26,6 +26,11 @@ import hashlib
 path = Path('third_party/licenses/example.com/dependency@v1.0.0/LICENSE')
 Path('third_party/notices.tsv').write_text('path|sha256\n' + str(path) + '|' + hashlib.sha256(path.read_bytes()).hexdigest() + '\n')
 PYNOTICES
+mkdir -p skills/open-guardrail/references
+printf 'cli skill\n' > skills/open-guardrail/SKILL.md
+for ref in runs-and-submissions scenes-and-bindings spec-authoring; do
+  printf '%s\n' "$ref" > "skills/open-guardrail/references/$ref.md"
+done
 mkdir -p deploy
 printf 'config\n' > deploy/config.example.yaml
 printf 'module open-guardrail\n' > go.mod

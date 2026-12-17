@@ -2,7 +2,8 @@
 
 The console, CLI and management API use direct access. Only assessment submission requires a Run credential. See [Access](access.md).
 
-A preview archive contains the native `open-guardrail` server and `guardrailctl`,
+The [alpha.2 candidate](upgrade-alpha.2.md) includes the native `open-guardrail` server,
+`guardrailctl`, its Hook, Pack and MCP executables, the optional `skills/open-guardrail` directory,
 configuration and user guides, the OpenAPI document, policy/observation examples,
 CD integration recipes and `.agents/skills/open-guardrail-demo`. Archives also retain
 the Apache-2.0 LICENSE, project NOTICE and original third-party legal files and their

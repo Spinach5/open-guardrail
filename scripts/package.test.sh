@@ -37,7 +37,14 @@ mkdir -p packs/example
 printf '{}\n' > packs/registry.json
 printf 'name: example\n' > packs/example/pack.yaml
 printf 'kind: GuardrailSpec\n' > packs/example/spec.yaml
-git add packs README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md LICENSE NOTICE third_party docs cmd deploy examples integrations .agents
+mkdir -p skills/open-guardrail/references skills/unrelated
+printf 'cli skill\n' > skills/open-guardrail/SKILL.md
+for ref in runs-and-submissions scenes-and-bindings spec-authoring; do
+  printf '%s\n' "$ref" > "skills/open-guardrail/references/$ref.md"
+done
+printf 'excluded\n' > skills/unrelated/SKILL.md
+printf 'excluded\n' > skills/open-guardrail/references/local.md
+git add skills packs README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md LICENSE NOTICE third_party docs cmd deploy examples integrations .agents
 # Developer state and credentials must not enter a public release.
 printf 'private credential\n' > integrations/jenkins/handoff.json
 printf 'private notes\n' > docs/local-notes.md
@@ -82,6 +89,20 @@ fi
 grep -q 'must be tracked and nonempty: LICENSE' output
 git add LICENSE
 
+# Missing CLI instructions must stop a public build before compilation.
+for name in SKILL references/runs-and-submissions references/scenes-and-bindings references/spec-authoring; do
+  asset="skills/open-guardrail/$name.md"
+  git rm --cached -q "$asset"
+  if BUILD_CALLS="$temporary/skill-builds" PATH="$temporary/bin:$PATH" VERSION=0.1.0-test \
+    PACKAGE_PLATFORMS=linux/amd64 sh "$root/scripts/package.sh" >output 2>&1; then
+    echo "public package accepted an untracked $asset" >&2
+    exit 1
+  fi
+  grep -Fq "must be tracked and nonempty: $asset" output
+  test ! -s "$temporary/skill-builds"
+  git add "$asset"
+done
+
 # Explicit reference rules must reach the real package entry point.
 printf 'domain:private-build.example\n' > "$temporary/reference-rules.txt"
 printf 'private-build.example\n' > docs/architecture.md
@@ -115,10 +136,14 @@ with tarfile.open(sys.argv[1], "r:gz") as archive:
         assert member.mode == expected_mode, member.name
 PYTEST
 
-  for file in open-guardrail guardrailctl guardrailctl-hook guardrailctl-pack guardrailctl-mcp packs/registry.json packs/example/pack.yaml packs/example/spec.yaml docs/architecture.md cmd/guardrailctl/README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md LICENSE NOTICE third_party/go-modules.tsv third_party/notices.tsv third_party/README.md third_party/licenses/example.com/dependency@v1.0.0/LICENSE deploy/config.example.yaml examples/policies/recovery.yaml integrations/jenkins/adapter.py .agents/skills/open-guardrail-demo/SKILL.md; do
+  for file in open-guardrail guardrailctl guardrailctl-hook guardrailctl-pack guardrailctl-mcp packs/registry.json packs/example/pack.yaml packs/example/spec.yaml docs/architecture.md cmd/guardrailctl/README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md LICENSE NOTICE third_party/go-modules.tsv third_party/notices.tsv third_party/README.md third_party/licenses/example.com/dependency@v1.0.0/LICENSE deploy/config.example.yaml examples/policies/recovery.yaml integrations/jenkins/adapter.py .agents/skills/open-guardrail-demo/SKILL.md \
+    skills/open-guardrail/SKILL.md \
+    skills/open-guardrail/references/runs-and-submissions.md \
+    skills/open-guardrail/references/scenes-and-bindings.md \
+    skills/open-guardrail/references/spec-authoring.md; do
     grep -Fqx "./$file" contents
   done
-  if grep -E -q "stale|handoff.json|local-notes.md" contents; then exit 1; fi
+  if grep -E -q "stale|handoff.json|local-notes.md|skills/unrelated/|references/local[.]md" contents; then exit 1; fi
   (
     cd dist
     if command -v sha256sum >/dev/null 2>&1; then
