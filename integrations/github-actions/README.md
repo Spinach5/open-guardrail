@@ -258,5 +258,5 @@ The Action, evaluator, demo and Python tests need no third-party Python packages
 Lightweight asset checks and real Bash execution tests always run without skips.
 The live demo exercises actual Spec YAML parsing by the server. `make test-python`
 runs these checks and the CD demo in GitHub CI without invoking pip.
-The source and native archive walkthroughs for the core service remain in
-[Getting started](../../docs/getting-started.md).
+For a source checkout, follow the [CLI walkthrough](../../docs/run-walkthrough.md).
+For a downloaded archive, see [native installation](../../docs/native-install.md).
