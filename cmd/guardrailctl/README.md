@@ -29,8 +29,11 @@ See [Access](../../docs/access.md).
 
 ## MCP stdio proxy
 
+From the repository root, install the CLI and plugin from the same checkout.
+Make sure the Go binary directory is on `PATH`.
+
 ```sh
-go install github.com/alibaba/open-guardrail/cmd/guardrailctl-mcp@latest
+go install ./cmd/guardrailctl ./cmd/guardrailctl-mcp
 guardrailctl mcp --config ./policy.yaml [--server URL] [--run-dir DIR] -- downstream-command args
 ```
 
