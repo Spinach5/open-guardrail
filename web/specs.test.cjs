@@ -423,6 +423,15 @@ async function routedPage() {
   p.wait = new Promise(resolve => { p.release = resolve; });
   return p;
 }
+test("audit links preserve question marks and subsequent filters", async () => {
+  const p = await routedPage();
+  let filters;
+  p.ctx.window.AuditUI = {route(params) { filters = params; }};
+  p.route("audit?resourceId=report?rev=2&actorId=alice");
+  assert.equal(filters.get("resourceId"), "report?rev=2");
+  assert.equal(filters.get("actorId"), "alice");
+});
+
 test("leaving a pending scene does not reopen it over Runs", async () => {
   const p = await routedPage();
   p.route("scenes/slow"); p.route("runs");

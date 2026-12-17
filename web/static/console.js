@@ -40,7 +40,8 @@
   }
   function routeState() {
     const value = window.location.hash.replace(/^#\/?/, "");
-    const [path, query = ""] = value.split("?", 2);
+    const [path, ...queryParts] = value.split("?");
+    const query = queryParts.join("?");
     const parts = (path || "scenes").split("/").map(part => {
       try { return decodeURIComponent(part); } catch { return ""; }
     });
