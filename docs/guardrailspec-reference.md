@@ -88,7 +88,13 @@ means `UNKNOWN / DENY`. See [Run evaluation](runs.md) for the submission format.
 
 ## YAML and Scene boundaries
 
+The Scene sets the Run deadline through `runTtlSeconds`. The Spec sets how long
+a decision remains valid through `spec.validForSeconds`. See [Scenes and Specs](scenes-and-specs.md).
+
 ## Publish and use it
+
+[Start the service](run-walkthrough.md) and run this command from the directory
+containing `file-cleanup.yaml`.
 
 ```sh
 guardrailctl scene create --key file-cleanup --name 'File cleanup' \
