@@ -1,0 +1,9 @@
+{
+  "cluster": "staging",
+  "namespace": "store",
+  "name": "catalog",
+  "uid": "9dbcbe38-c41f-48ab-98c1-cf7d981fc1a5",
+  "resourceVersion": "1042",
+  "currentReplicas": 5,
+  "targetReplicas": 3
+}

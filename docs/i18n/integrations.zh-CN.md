@@ -17,6 +17,7 @@ OpenGuardrail 的策略、证据和决策模型不绑定特定业务领域。本
 | 平台 / 场景 | 目录 | 集成状态 |
 | --- | --- | --- |
 | 应用业务操作 | [business_actions](../../integrations/business_actions/README.md) | 对外消息与退款参考 Spec，以及 Python 执行侧回调门禁；应用负责服务提供方客户端、可信业务校验和幂等性 |
+| Kubernetes Deployment 缩容 | [k8s_ops](../../integrations/k8s_ops/README.md) | 执行缩容前，读取最新的 Scale 快照并核对 Run。本地示例使用模拟的 Kubernetes 环境。 |
 | MCP stdio 客户端（Cursor / Claude Code / Cline 等） | [mcp-proxy](../../integrations/mcp-proxy/README.md) | 选择性工具护栏代理：未命中规则的普通调用直通、参数哈希防重放、Fail-Closed SQL 判定、`destructiveHint` 自动升级 |
 | GitHub Actions | [github-actions](../../integrations/github-actions/README.md) | 复合 Action（`action.yml`）、3 项生产 CD 检查模板 `release-gate.yaml`、双 Job 独立复验示例与本地可跑 Demo |
 | pi / DeepSeek Harness | [agent-plugins](../../integrations/agent-plugins/README.md) | 内部预览：原生工具与 Skill，用于隔离目录中的文件清理场景 |

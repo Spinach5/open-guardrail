@@ -1,0 +1,47 @@
+apiVersion: guardrail.open/v1alpha1
+kind: GuardrailSpec
+metadata:
+  name: k8s-ops-guard
+spec:
+  description: Assess a proposed replica reduction for one Kubernetes Deployment
+  instructions: >-
+    Use read-only sources to assess the cluster, namespace, name, uid,
+    resourceVersion, currentReplicas and targetReplicas frozen in the Run
+    changeSet. Never scale during assessment. Check observation times against
+    each source's freshness limit. Report UNKNOWN for missing or stale evidence
+    unless a verified violation already requires BLOCKED. Record gaps explicitly.
+  validForSeconds: 60
+  checks:
+    - id: replica-capacity
+      displayName: Replica capacity
+      description: Check workload identity, scaling ownership and capacity after the reduction
+      instructions: >-
+        Match the live Deployment identity, resourceVersion and desired replica
+        count to the changeSet. Check rollout status and whether a HorizontalPodAutoscaler
+        controls this Deployment. Subtract the proposed reduction from available
+        replicas and compare the remainder with the service's minimum healthy
+        replica count. Use recent demand and the service's load limits to verify
+        that the remaining replicas can serve the traffic.
+      criteria:
+        pass: The Deployment matches, is stable and manually scaled, and retains the required healthy capacity under current load
+        block: The Deployment changed, a rollout or autoscaler is active, or remaining capacity falls below the minimum or cannot serve the load
+        unknown: Deployment state, scaling ownership, capacity limits or recent demand cannot be verified
+      evidenceRequirements:
+        - id: capacity-snapshot
+          description: Deployment identity and version, desired and available replicas, rollout and autoscaler status, projected capacity, minimum, load, limits, sources and observation times
+          appliesToVerdicts: [PASS, BLOCKED, UNKNOWN]
+    - id: change-authorization
+      displayName: Change authorization
+      description: Verify approval and the change window for this exact scale-down
+      instructions: >-
+        Check the trusted change record for approval of this operator, Deployment
+        and exact replica transition. Verify the current time against the approved
+        window and any active freeze. A request alone cannot establish approval.
+      criteria:
+        pass: Approval covers the exact change and operator, the window is open and no freeze applies
+        block: Approval is absent, revoked or out of scope, the window is closed or a freeze applies
+        unknown: Current approval, window or freeze status cannot be verified
+      evidenceRequirements:
+        - id: change-record
+          description: Redacted approval reference, authorized operator and change, window bounds, freeze status, sources and observation times
+          appliesToVerdicts: [PASS, BLOCKED, UNKNOWN]

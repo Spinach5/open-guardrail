@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The [Kubernetes scale-down example](../integrations/k8s_ops/README.md)
+  checks a Deployment's identity, version and desired replica count against
+  the approved change before handing it to an application-owned writer.
+
 - `guardrailctl` now uses resource/action commands. Replace `scene apply` with
   `scene create` followed, for existing Scenes, by `policy draft save`,
   `policy draft publish`, and `policy revision activate`; `binding put` with
