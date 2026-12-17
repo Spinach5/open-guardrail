@@ -60,3 +60,4 @@ modernc.org/sqlite|v1.59.0|runtime|https://proxy.golang.org/modernc.org/sqlite/@
 modernc.org/sqlite|v1.59.0|runtime|https://proxy.golang.org/modernc.org/sqlite/@v/v1.59.0.zip|third_party/licenses/modernc.org/sqlite@v1.59.0/LICENSE|c6fe05491a60ae13bcd223088d2705e36dede24e5587226231d2459ada5c4822
 modernc.org/sqlite|v1.59.0|runtime|https://proxy.golang.org/modernc.org/sqlite/@v/v1.59.0.zip|third_party/licenses/modernc.org/sqlite@v1.59.0/LICENSE-SQLITE|8438c9c89b849131ead81d5435cb97fcf052df5b0b286dda8a2d4c29e6cb3fd0
 modernc.org/sqlite|v1.59.0|runtime|https://proxy.golang.org/modernc.org/sqlite/@v/v1.59.0.zip|third_party/licenses/modernc.org/sqlite@v1.59.0/LICENSE-SQLITE_VEC|6ce72bbe12d975bd5286e5ab0a064c069693300c47bccbc57bec18485f1621ea
+mvdan.cc/sh/v3|v3.12.0|runtime|https://proxy.golang.org/mvdan.cc/sh/v3/@v/v3.12.0.zip|third_party/licenses/mvdan.cc/sh/v3@v3.12.0/LICENSE|ce63850f77649f00d1394045e2794ffb09a5596beabac51c9548edd958845d7c
