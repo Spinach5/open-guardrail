@@ -2,13 +2,15 @@
 """Verify the native release checksum and run its isolated, source-free demo."""
 
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
+from operator import itemgetter
 from pathlib import Path
 import platform
 import re
-import secrets
+import shlex
 import signal
 import socket
 import subprocess
@@ -30,32 +32,57 @@ def native_platform():
     return operating_system + "-" + architecture
 
 
+def wait_for_output(process, log, pattern):
+    deadline = time.monotonic() + 60
+    while True:
+        match = re.search(pattern, log.read_text(encoding="utf-8"), re.MULTILINE)
+        if match:
+            return match
+        if process.poll() is not None:
+            raise RuntimeError(f"{log.stem} exited before readiness (exit {process.returncode})")
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"{log.stem} did not become ready within 60 seconds")
+        time.sleep(.05)
+
+
+@contextmanager
+def running_demo(command, log, environment):
+    with log.open("w") as output:
+        process = subprocess.Popen(command, cwd=log.parent, env=environment, stdin=subprocess.DEVNULL,
+                                   stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        yield process
+        if process.poll() is not None:
+            raise RuntimeError(f"{log.stem} exited unexpectedly (exit {process.returncode})")
+    finally:
+        if process.poll() is None:
+            process.send_signal(signal.SIGINT)
+            try:
+                process.wait(timeout=50)
+            except subprocess.TimeoutExpired:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait(timeout=5)
+                raise RuntimeError(f"{log.stem} did not shut down within its cleanup deadline")
+    # Keep this outside finally so a nonzero exit cannot replace the original failure.
+    if process.returncode != 0:
+        raise RuntimeError(f"{log.stem} did not stop cleanly (exit {process.returncode})")
+
+
+def check_stopped(url):
+    address = urlsplit(url)
+    with socket.socket() as connection:
+        connection.settimeout(.5)
+        if connection.connect_ex((address.hostname, address.port)) == 0:
+            raise RuntimeError("demo left a local service running after shutdown")
+
+
 def smoke_cleanup(extracted, temporary, environment, python=None):
     """Start the documented archive entry point, probe it, then stop it cleanly."""
     opener = build_opener(ProxyHandler({}))
     log = temporary / "cleanup-startup.log"
-    with log.open("w") as output:
-        process = subprocess.Popen(
-            [python or sys.executable, str(extracted / "examples/cleanup-demo/demo.py"),
-             "--port", "0"],
-            cwd=temporary, env=environment, stdin=subprocess.PIPE,
-            stdout=output, stderr=subprocess.STDOUT, text=True, start_new_session=True,
-        )
-    ready = False
-    try:
-
-        process.stdin.close()
-        deadline = time.monotonic() + 60
-        while True:
-            match = re.search(r"^Demo: (http://127\.0\.0\.1:\d+/)$", log.read_text(), re.MULTILINE)
-            if match:
-                demo_url = match.group(1)
-                break
-            if process.poll() is not None:
-                raise RuntimeError(f"cleanup demo exited before readiness (exit {process.returncode})")
-            if time.monotonic() >= deadline:
-                raise RuntimeError("cleanup demo did not become ready within 60 seconds")
-            time.sleep(.05)
+    command = [python or sys.executable, str(extracted / "examples/cleanup-demo/demo.py"), "--port", "0"]
+    with running_demo(command, log, environment) as process:
+        demo_url = wait_for_output(process, log, r"^Demo: (http://127\.0\.0\.1:\d+/)$").group(1)
         with opener.open(demo_url, timeout=5) as response:
             if b'task-form' not in response.read():
                 raise ValueError("cleanup demo page did not load")
@@ -71,25 +98,123 @@ def smoke_cleanup(extracted, temporary, environment, python=None):
         with opener.open(state["consoleUrl"] + "/readyz", timeout=5) as response:
             if response.status != 200:
                 raise ValueError("cleanup demo service is not ready")
-        ready = True
-    finally:
-        if process.poll() is None:
-            process.send_signal(signal.SIGINT)
-            try:
-                process.wait(timeout=50)
-            except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.wait(timeout=5)
-                raise RuntimeError("cleanup demo did not shut down within its cleanup deadline")
-        if ready and process.returncode != 0:
-            raise RuntimeError(f"cleanup demo did not stop cleanly (exit {process.returncode})")
-    # A successful shutdown must stop its private service as well as the demo.
-    for url in (demo_url, state["consoleUrl"] + "/readyz"):
-        address = urlsplit(url)
-        with socket.socket() as connection:
-            connection.settimeout(.5)
-            if connection.connect_ex((address.hostname, address.port)) == 0:
-                raise RuntimeError("cleanup demo left a local service running after shutdown")
+    check_stopped(demo_url)
+    check_stopped(state["consoleUrl"])
+
+
+def check_batch_evidence(case, verdict, observations, accepted, reported):
+    """Compare the offline report with the accepted check and the queries it covers."""
+    for checks in (accepted, reported):
+        if (not checks or len(checks) != 1 or checks[0].get("checkId") != "batch-health"
+                or checks[0].get("verdict") != verdict):
+            raise ValueError(f"{case}: expected one batch-health check with verdict {verdict}")
+
+    # The demo includes the follow-up change and order queries in the log evidence.
+    groups = {"metrics": [], "logs": [], "alerts": []}
+    for item in observations:
+        source = item["source"]
+        groups["logs" if source in ("changes", "records") else source].append(item)
+
+    def by_requirement(check):
+        items = check.get("evidence") or []
+        index = {item.get("requirementId"): item for item in items}
+        if len(items) != len(groups) or index.keys() != groups.keys():
+            raise ValueError(f"{case}: expected one evidence item each for metrics, logs and alerts")
+        return index
+
+    submitted = by_requirement(accepted[0])
+    archived = by_requirement(reported[0])
+    for source, queries in groups.items():
+        evidence = submitted[source]
+        record = archived[source]
+        if (json.loads(evidence["resultSummary"]) != queries or record.get("observedAt") != evidence["observedAt"]
+                or record.get("queryDigest") != hashlib.sha256(evidence["querySummary"].encode()).hexdigest()
+                or record.get("resultDigest") != hashlib.sha256(evidence["resultSummary"].encode()).hexdigest()):
+            raise ValueError(f"{case}: inconsistent {source} evidence in the first-batch trial")
+
+
+def smoke_first_batch(extracted, temporary, environment, case, verdict, decision):
+    """Drive the packaged CLI with synthetic observations and a scripted assessment."""
+    entry = [sys.executable, str(extracted / "examples/agent-demo/first_batch.py")]
+    log = temporary / f"{case}.log"
+    with running_demo([*entry, "start", "--case", case], log, environment) as process:
+        # Follow the same handoff as the Skill, including shell-quoted work directories.
+        match = wait_for_output(process, log, r"^Use \$open-guardrail-demo for the first-batch Run in (.+)\. Show ")
+        work, = shlex.split(match.group(1))
+
+        def invoke(action, *args):
+            return subprocess.run([*entry, action, "--work-dir", work, *args], cwd=temporary, env=environment,
+                                  stdin=subprocess.DEVNULL, text=True,
+                                  capture_output=True, timeout=30)
+
+        def read(action, *args):
+            result = invoke(action, *args)
+            if result.returncode:
+                raise RuntimeError(f"{case}: {action} failed (exit {result.returncode})")
+            return result.stdout
+
+        spec = read("spec")
+        frozen, end = json.JSONDecoder().raw_decode(spec)
+        if "batch-health" not in spec[end:]:
+            raise ValueError(f"{case}: missing frozen first-batch check")
+        instances = ["checkout-01", "checkout-02"]
+        if sorted(frozen["scope"]["instances"]) != instances:
+            raise ValueError(f"{case}: expected both first-batch instances checkout-01 and checkout-02")
+        observations = []
+
+        def query(source, *args):
+            item = json.loads(read("query", source, *args))
+            if item["source"] != source or item["scope"] != frozen["scope"]:
+                raise ValueError(f"{case}: wrong source or scope for {source}")
+            observations.append(item)
+            return item["result"]
+
+        metrics = query("metrics")
+        logs = query("logs")
+        early = invoke("submit", "--verdict", verdict, "--summary", "Missing alerts")
+        if early.returncode != 1 or "Query alerts before submitting" not in early.stderr:
+            raise ValueError(f"{case}: expected rejection for missing alerts")
+        alerts = query("alerts")
+        if (any(sorted(row["instance"] for row in rows) != instances for rows in (metrics, alerts))
+                or any(row["errorRatePercent"] >= 1 for row in metrics) or any(row["active"] for row in alerts)):
+            raise ValueError(f"{case}: expected healthy metrics and alerts for the first batch")
+        if case == "write-error":
+            error, = logs
+            change, = query("changes")
+            order, = query("records", "--record-id", error["orderId"])
+            if (error["event"] != "write_rejected" or error["handler"] != change["handler"]
+                    or error["instance"] not in instances or order["orderId"] != error["orderId"]
+                    or (order["payment"], order["state"]) != ("captured", "pending")):
+                raise ValueError("write-error: missing evidence of the failed payment write")
+        elif case == "clean" and logs != []:
+            raise ValueError("clean: expected an empty log result")
+        elif case == "logs-unavailable" and not (isinstance(logs, dict) and logs.get("unavailable")):
+            raise ValueError("logs-unavailable: missing source failure")
+
+        result = json.loads(read("submit", "--verdict", verdict, "--summary", f"Release smoke: {case}"))
+        expected = (frozen["runId"], verdict, decision)
+        if (result["runId"], result["result"], result["decision"]) != expected:
+            raise ValueError(f"{case}: unexpected first-batch decision")
+        origin = json.loads((Path(work) / "connection.json").read_text())["server"]
+
+    check_stopped(origin)
+    if Path(work).exists():
+        raise ValueError(f"{case}: temporary Run directory survived shutdown")
+    record = extracted / "data/first-batch-reports" / (frozen["runId"] + ".json")
+    if Path(result["recordPath"]).resolve() != record.resolve():
+        raise ValueError(f"{case}: wrong report path")
+    saved = json.loads(record.read_text(encoding="utf-8"))
+    report = saved["report"]
+    run = report["run"]
+    if ((run["id"], run["result"], run["decision"]) != expected or run["status"] != "FINISHED"
+            or run["latestSubmissionNo"] != 1 or report["revision"]["digest"] != frozen["specDigest"]
+            or report["finalSubmission"]["id"] != run["finalSubmissionId"]
+            or report["finalSubmission"]["verdict"] != verdict):
+        raise ValueError(f"{case}: offline report does not match the finished Run")
+    check_batch_evidence(case, verdict, observations, result.get("checks"), report["finalSubmission"].get("checks"))
+    if sorted(saved["observations"], key=itemgetter("source")) != sorted(observations, key=itemgetter("source")):
+        raise ValueError(f"{case}: offline report does not match the queried observations")
+    print(f"first-batch {case}: {verdict}/{decision}, offline report verified")
 
 
 def smoke(archive):
@@ -130,6 +255,9 @@ def smoke(archive):
         subprocess.run([sys.executable, str(extracted / "examples/agent-demo/smoke.py")],
                        cwd=root, env=environment, check=True, timeout=180)
         smoke_cleanup(extracted, root, environment)
+        for case, verdict, decision in (("write-error", "BLOCKED", "DENY"), ("clean", "PASS", "ALLOW"),
+                                        ("logs-unavailable", "UNKNOWN", "DENY")):
+            smoke_first_batch(extracted, root, environment, case, verdict, decision)
     print(f"release smoke passed without Go/Node: {archive.name}")
 
 
