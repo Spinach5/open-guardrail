@@ -16,6 +16,8 @@ build:
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o bin/open-guardrail ./cmd/open-guardrail
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o bin/guardrailctl ./cmd/guardrailctl
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o bin/guardrailctl-mcp ./cmd/guardrailctl-mcp
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o bin/guardrailctl-pack ./cmd/guardrailctl-pack
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o bin/guardrailctl-hook ./cmd/guardrailctl-hook
 
 generate:
 	$(GO) generate ./api/openapi

@@ -27,8 +27,13 @@ Scene create 初始化新的 Scene。已有 Policy 可先用 `policy draft save 
 
 ```sh
 go install ./cmd/guardrailctl ./cmd/guardrailctl-mcp
+guardrailctl mcp --tool promote_artifact --spec ./examples/policies/artifact-check.yaml -- downstream-command args
 guardrailctl mcp --config ./policy.yaml [--server URL] [--run-dir DIR] -- downstream-command args
 ```
+
+单工具简写和 `--config` 二选一。首次精确命中时才读取本地 Spec、连接回环服务并按需启动托管服务。
+阻断结果包含冻结要求和提交指引。提交后，在同一代理会话中使用原参数和 `_guardrail_run_id` 显式重试。
+代理核对生效版本和有效决策，移除验票参数后转发。简写只保存参数摘要，不缓存放行结果。
 
 代理直接转发普通工具调用，不发送 HTTP 请求；匹配规则或标记为破坏性操作的工具，必须通过绑定精确参数的不可变 Run 才能执行。
 可运行的数据库写操作 Scene、客户端配置、自定义策略和举证重试流程，见 [MCP 代理接入指南](../../integrations/mcp-proxy/README.md)。

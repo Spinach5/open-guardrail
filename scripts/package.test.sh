@@ -33,14 +33,18 @@ printf 'adapter\n' > integrations/jenkins/adapter.py
 printf 'skill\n' > .agents/skills/open-guardrail-demo/SKILL.md
 printf 'license fixture\n' > LICENSE
 git init -q
-git add README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md LICENSE NOTICE third_party docs cmd deploy examples integrations .agents
+mkdir -p packs/example
+printf '{}\n' > packs/registry.json
+printf 'name: example\n' > packs/example/pack.yaml
+printf 'kind: GuardrailSpec\n' > packs/example/spec.yaml
+git add packs README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md LICENSE NOTICE third_party docs cmd deploy examples integrations .agents
 # Developer state and credentials must not enter a public release.
 printf 'private credential\n' > integrations/jenkins/handoff.json
 printf 'private notes\n' > docs/local-notes.md
 cat > bin/go <<'EOF'
 #!/bin/sh
 set -eu
-# Both binaries must receive the release version or CLI negotiation becomes dev-only.
+# All binaries must receive the release version or CLI negotiation becomes dev-only.
 case "$*" in
   *github.com/alibaba/open-guardrail/internal/buildinfo.Version=0.1.0-test*) ;;
   *) echo 'Missing release version' >&2; exit 1 ;;
@@ -107,11 +111,11 @@ with tarfile.open(sys.argv[1], "r:gz") as archive:
         assert member.uid == member.gid == 0
         assert member.uname == member.gname == ""
         assert member.mtime == 1700000000
-        expected_mode = 0o755 if member.isdir() or member.name.removeprefix("./") in ("open-guardrail", "guardrailctl") else 0o644
+        expected_mode = 0o755 if member.isdir() or member.name.removeprefix("./") in ("open-guardrail", "guardrailctl", "guardrailctl-hook", "guardrailctl-pack", "guardrailctl-mcp") else 0o644
         assert member.mode == expected_mode, member.name
 PYTEST
 
-  for file in open-guardrail guardrailctl docs/architecture.md cmd/guardrailctl/README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md LICENSE NOTICE third_party/go-modules.tsv third_party/notices.tsv third_party/README.md third_party/licenses/example.com/dependency@v1.0.0/LICENSE deploy/config.example.yaml examples/policies/recovery.yaml integrations/jenkins/adapter.py .agents/skills/open-guardrail-demo/SKILL.md; do
+  for file in open-guardrail guardrailctl guardrailctl-hook guardrailctl-pack guardrailctl-mcp packs/registry.json packs/example/pack.yaml packs/example/spec.yaml docs/architecture.md cmd/guardrailctl/README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md LICENSE NOTICE third_party/go-modules.tsv third_party/notices.tsv third_party/README.md third_party/licenses/example.com/dependency@v1.0.0/LICENSE deploy/config.example.yaml examples/policies/recovery.yaml integrations/jenkins/adapter.py .agents/skills/open-guardrail-demo/SKILL.md; do
     grep -Fqx "./$file" contents
   done
   if grep -E -q "stale|handoff.json|local-notes.md" contents; then exit 1; fi
@@ -138,7 +142,7 @@ done
 mv dist all-platform-dist
 PATH="$temporary/bin:$PATH" SOURCE_DATE_EPOCH=1700000000 VERSION=0.1.0-test \
   PACKAGE_PLATFORMS=linux/arm64 BUILD_CALLS="$temporary/single-build-calls" sh "$root/scripts/package.sh"
-test "$(wc -l < single-build-calls)" -eq 2
+test "$(wc -l < single-build-calls)" -eq 5
 test "$(sort -u single-build-calls)" = linux/arm64
 "${PYTHON:-python3}" - <<'PYSINGLE'
 from pathlib import Path

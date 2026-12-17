@@ -9,6 +9,10 @@
 请按 [alpha.1 CLI 指南](https://github.com/alibaba/open-guardrail/blob/v0.1.0-alpha.1/cmd/guardrailctl/README.md)操作。此版本使用 `scene apply` 和 `run submit`。
 [主干教程](run-walkthrough.zh-CN.md)中的 `scene create` 和 `run submission create` 需要配套的新版二进制。
 
+v0.1.0-alpha.1 缺少完整插件。使用命令或 MCP 护栏时，请在 [GitHub Releases](https://github.com/alibaba/open-guardrail/releases)
+选择明确包含 Hook、Pack 和 MCP 的版本，校验对应归档，解压后[检查三个插件](scenario-packs.zh-CN.md)。
+在此类版本发布前，开发者可在包含插件的源码根目录运行 `make build`，将 `bin/` 的绝对路径放在 PATH 首位。
+
 在 pi 或 DeepSeek Harness 中使用时，再下载同版本的完整插件安装包，按 [alpha.1 插件指南](https://github.com/alibaba/open-guardrail/blob/v0.1.0-alpha.1/docs/plugin-trial.zh-CN.md)操作。
 
 ## 体验文件清理 Demo

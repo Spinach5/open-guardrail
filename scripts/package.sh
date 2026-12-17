@@ -46,12 +46,11 @@ for platform in $platforms; do
   name="open-guardrail-${version}-${target_os}-${target_arch}"
   target="$staging/$name"
   mkdir -p "$target"
-  CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" "$go_command" build -trimpath -buildvcs=false \
-    -ldflags "-X github.com/alibaba/open-guardrail/internal/buildinfo.Version=$version -X github.com/alibaba/open-guardrail/internal/buildinfo.Commit=$commit" \
-    -o "$target/open-guardrail" ./cmd/open-guardrail
-  CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" "$go_command" build -trimpath -buildvcs=false \
-    -ldflags "-X github.com/alibaba/open-guardrail/internal/buildinfo.Version=$version -X github.com/alibaba/open-guardrail/internal/buildinfo.Commit=$commit" \
-    -o "$target/guardrailctl" ./cmd/guardrailctl
+  for binary in open-guardrail guardrailctl guardrailctl-hook guardrailctl-pack guardrailctl-mcp; do
+    CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" "$go_command" build -trimpath -buildvcs=false \
+      -ldflags "-X github.com/alibaba/open-guardrail/internal/buildinfo.Version=$version -X github.com/alibaba/open-guardrail/internal/buildinfo.Commit=$commit" \
+      -o "$target/$binary" "./cmd/$binary"
+  done
   if test "$package_kind" = public && test -n "${REFERENCE_RULES_FILE:-}"; then
     "$python_command" "$script_root/scripts/package_archive.py" --binaries "$target" \
       --output "dist/$name.tar.gz" --epoch "$epoch" $public_flag --rules-file "$REFERENCE_RULES_FILE"
