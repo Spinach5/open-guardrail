@@ -21,15 +21,23 @@ curl -fsSL https://alibaba.github.io/open-guardrail/install.sh | sh
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
 guardrailctl --help
-cd "$HOME/.local/share/open-guardrail/current"
 ```
 
-进入该目录后，可按下文体验 Demo 或启动服务。也可以先下载并查看脚本，再指定已公开的版本安装。
+也可以在独立的临时目录下载并查看脚本，再指定已公开的版本安装。
 
 ```sh
-curl -fsSL https://alibaba.github.io/open-guardrail/install.sh -o install.sh
-less install.sh
-sh install.sh v0.1.0-alpha.1
+(
+  cd "$(mktemp -d)" || exit 1
+  curl -fsSL https://alibaba.github.io/open-guardrail/install.sh -o install.sh || exit 1
+  less install.sh
+  sh install.sh v0.1.0-alpha.1
+)
+```
+
+运行下文的 Demo 或服务时，用安装目录代替解压目录。重装会比对原版本目录中的所有文件，请将脚本和持久数据放在目录外。已有数据请先停服并备份，再将数据移到独立目录，使用同版本服务的 `--data-dir` 指向该目录。
+
+```sh
+cd "$HOME/.local/share/open-guardrail/current"
 ```
 
 如需独立[验证发布者身份](../releases.md#verify-release-provenance)，请按下文手动下载，核验后再安装。
@@ -62,7 +70,7 @@ python3 examples/cleanup-demo/demo.py
 在解压目录中运行：
 
 ```sh
-./open-guardrail serve
+./open-guardrail serve --data-dir "$HOME/.local/state/open-guardrail/alpha.1"
 ```
 
 首次使用空数据目录启动时，在本机打开 <http://127.0.0.1:8080> 并[创建管理员](https://github.com/alibaba/open-guardrail/blob/v0.1.0-alpha.1/docs/local-administrator.md)。持久服务使用独立账号，临时 Demo 的密码仅用于那次演示。[免登录访问说明](access.zh-CN.md)适用于开发版。

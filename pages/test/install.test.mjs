@@ -2,12 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { release } from '../src/release.mjs';
 
 const script = readFileSync(new URL('../src/install.sh', import.meta.url), 'utf8');
+
+const platform = process.platform === 'darwin' ? {os:'Darwin',key:'darwin-amd64'} : {key:'linux-amd64'};
+const core = ['guardrailctl', 'open-guardrail'];
+const plugins = ['guardrailctl-hook', 'guardrailctl-pack', 'guardrailctl-mcp'];
 
 // Run the actual piped script against local assets, without network or a real user profile.
 function fixture(t) {
@@ -26,12 +30,12 @@ case "$3" in
   *) exit 1 ;;
 esac
 `);
-  const files = ['guardrailctl','open-guardrail','guardrailctl-pack'];
-  for (const file of files) executable(file,'#!/bin/sh\nexit 0\n');
-  execFileSync('tar',['-czf','package',...files], {cwd:home,env:{...process.env,COPYFILE_DISABLE:'1'}});
-  const sha = createHash('sha256').update(readFileSync(join(home,'package'))).digest('hex');
-  function run({os='Linux',cpu='x86_64',key='linux-amd64',tag,hash=sha}={}) {
+  for (const file of [...core, ...plugins]) executable(file,'#!/bin/sh\nexit 0\n');
+  function run({os='Linux',cpu='x86_64',key='linux-amd64',tag,hash}={}) {
     const version = tag ?? release.tag;
+    const files = version === 'v0.1.0-alpha.1' ? core : [...core, ...plugins];
+    execFileSync('tar',['-czf','package',...files], {cwd:home,env:{...process.env,COPYFILE_DISABLE:'1'}});
+    hash ??= createHash('sha256').update(readFileSync(join(home,'package'))).digest('hex');
     const archive = `open-guardrail-${version.slice(1)}-${key}.tar.gz`;
     writeFileSync(join(home,'sums'),`${hash}  ${archive}\n`);
     return spawnSync('sh',['-s','--',...(tag ? [tag] : [])],{
@@ -52,15 +56,58 @@ for (const [os,cpu,key] of [
     const result = run({os,cpu,key});
     assert.equal(result.status,0,result.stderr);
     assert.equal(readlinkSync(current),`${release.tag}-${key}`);
-    for (const name of ['open-guardrail','guardrailctl','guardrailctl-pack']) {
+    for (const name of core) {
       assert.equal(readlinkSync(join(bin,name)),join(current,name));
     }
   });
 }
 
+test('upgrade, roll back only managed plugin links and reinstall', t => {
+  const {run, current, bin} = fixture(t);
+  const install = tag => {
+    const result = run({...platform, tag});
+    assert.equal(result.status, 0, result.stderr);
+  };
+  const alpha = 'v0.1.0-alpha.1';
+  const beta = 'v0.1.0-beta.1';
+  install(alpha);
+  install(beta);
+  const checkPlugins = () => {
+    for (const name of plugins) {
+      assert.equal(readlinkSync(join(bin, name)), join(current, name));
+      execFileSync(join(bin, name));
+    }
+  };
+  checkPlugins();
+  assert.notEqual(run({...platform, tag:alpha, hash:'0'.repeat(64)}).status, 0);
+  checkPlugins();
+  install(alpha);
+  for (const name of core) execFileSync(join(bin, name));
+  for (const name of plugins) assert.equal(lstatSync(join(bin, name), {throwIfNoEntry:false}), undefined);
+  install(beta);
+  checkPlugins();
+
+  const custom = join(bin, plugins[0]);
+  rmSync(custom);
+  symlinkSync('custom-hook', custom);
+  install(alpha);
+  assert.equal(readlinkSync(custom), 'custom-hook');
+  assert.match(run({...platform, tag:beta}).stderr, /Refusing to replace/);
+});
+
+test('do not reactivate a cached installation with a non-executable CLI', t => {
+  const {run, current} = fixture(t);
+  const tag = 'v0.1.0-beta.1';
+  assert.equal(run({...platform, tag}).status, 0);
+  chmodSync(join(current, 'guardrailctl'), 0o600);
+  assert.equal(run({...platform, tag:'v0.1.0-alpha.1'}).status, 0);
+  const previous = readlinkSync(current);
+  assert.notEqual(run({...platform, tag}).status, 0);
+  assert.equal(readlinkSync(current), previous);
+});
+
 test('reinstall and switch versions, preserve active release on failure', t=>{
   const {run,current} = fixture(t);
-  const platform = process.platform === 'darwin' ? {os:'Darwin',key:'darwin-amd64'} : {key:'linux-amd64'};
   for (const tag of [undefined,undefined,'v1.2.3-beta.1','v1.2.3-rc.1','v1.2.3']) {
     const result = run({...platform,tag});
     assert.equal(result.status,0,result.stderr);

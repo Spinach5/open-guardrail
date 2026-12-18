@@ -2,7 +2,7 @@
 
 The console, CLI and management API use direct access. Only assessment submission requires a Run credential. See [Access](access.md).
 
-The [alpha.2 candidate](upgrade-alpha.2.md) includes the native `open-guardrail` server,
+The [beta.1 candidate](upgrade-beta.1.md) includes the native `open-guardrail` server,
 `guardrailctl`, its Hook, Pack and MCP executables, the optional `skills/open-guardrail` directory,
 configuration and user guides, the OpenAPI document, policy/observation examples,
 CD integration recipes and `.agents/skills/open-guardrail-demo`. Archives also retain

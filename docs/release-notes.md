@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-See the [alpha.2 candidate notes](releases/v0.1.0-alpha.2.md) and [upgrade guide](upgrade-alpha.2.md).
+See the [beta.1 candidate notes](releases/v0.1.0-beta.1.md) and [upgrade guide](upgrade-beta.1.md).
+Beta.1 supersedes the unpublished alpha.2 candidate.
+
+- The [native installer](native-install.md) checks the archive checksum before
+  switching versions on macOS and Linux. It defaults to the published alpha.1.
+  Switching back to a version without CLI plugins removes only the plugin
+  links managed by the installer.
 
 - The [Kubernetes scale-down example](../integrations/k8s_ops/README.md)
   checks a Deployment's identity, version and desired replica count against
@@ -17,7 +23,7 @@ See the [alpha.2 candidate notes](releases/v0.1.0-alpha.2.md) and [upgrade guide
   `run credential rotate`. Rename `--submission-credential-file` to
   `--credential-file` and `--submission` to `--file`. The default output is now
   `table`; automation must pass `--format json` (or `-f json`). `guardrailctl
-  mcp` uses `guardrailctl-mcp`, bundled in alpha.2 native archives. The
+  mcp` uses `guardrailctl-mcp`, bundled in beta.1 native archives. The
   `mcp-proxy` compatibility entrypoint remains available.
 
 - Recovery adapters exchange command input and output as UTF-8 so Chinese and

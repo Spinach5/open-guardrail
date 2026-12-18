@@ -68,7 +68,8 @@ install_native() {
     mkdir "$stage/package"
     tar -xzf "$stage/archive" -C "$stage/package"
     commands='open-guardrail guardrailctl'
-    for plugin in guardrailctl-hook guardrailctl-pack guardrailctl-mcp; do
+    plugins='guardrailctl-hook guardrailctl-pack guardrailctl-mcp'
+    for plugin in $plugins; do
         if [ -f "$stage/package/$plugin" ]; then commands="$commands $plugin"; fi
     done
     mkdir "$root/.lock" || fail "If no installation is running, remove the empty lock with: rmdir \"$root/.lock\""
@@ -90,6 +91,10 @@ install_native() {
     if [ -e "$target" ] || [ -L "$target" ]; then
         [ ! -L "$target" ] && diff -qr "$stage/package" "$target" >/dev/null ||
             fail "Existing directory differs from this release: $target"
+        # diff compares contents, not executable permissions.
+        for name in $commands; do
+            [ -x "$target/$name" ] || fail "Not executable: $target/$name"
+        done
     else
         mv "$stage/package" "$target"
     fi
@@ -108,6 +113,13 @@ install_native() {
         # Older mv implementations lack -T or -h. Do not follow the directory link.
         ln -sfn "$release" "$root/current"
     fi
+    # Only retire links we manage, after switching to a release without those plugins.
+    for name in $plugins; do
+        if [ ! -f "$target/$name" ] && [ -L "$bin/$name" ] &&
+            [ "$(readlink "$bin/$name")" = "$root/current/$name" ]; then
+            rm "$bin/$name"
+        fi
+    done
     printf 'Installed OpenGuardrail %s in %s\n' "$tag" "$target"
     case ":$PATH:" in
         *":$bin:"*) ;;

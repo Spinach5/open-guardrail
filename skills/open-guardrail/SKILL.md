@@ -19,6 +19,11 @@ Use `guardrailctl` to manage OpenGuardrail policies and run Fail-Closed evaluati
 2. **Server selection**: Pass `--server <URL>` or set `OPEN_GUARDRAIL_URL` (optional `OPEN_GUARDRAIL_TOKEN` for authenticating proxies). Plain HTTP is allowed only for literal loopback addresses (`127.0.0.1`, `::1`).
 3. **Structured output**: Prefer `-f json` (or `--format json`) when chaining commands; use `-q` when only IDs are needed. Omit unset flags instead of passing empty strings.
 
+For an offline installation check, run `guardrailctl --client-version` and
+`guardrailctl <plugin> --client-version` for each bundled plugin (`hook`, `pack`,
+`mcp`). Compare all four build versions. The `version` command contacts the
+server. Pack catalog versions describe individual scenarios.
+
 ## 2. Security & Fail-Closed Rules
 
 - **Strict credential isolation**: `guardrailctl run create` and `guardrailctl run credential rotate` write the Run Submission credential to a new `0600` private file outside the Git working tree (`umask 077` + `mktemp -d`). **Never** print, log, commit, or echo the token.

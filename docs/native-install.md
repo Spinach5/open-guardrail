@@ -25,16 +25,29 @@ If prompted, add the first line to your shell profile and run it now:
 ```sh
 export PATH="$HOME/.local/bin:$PATH"
 guardrailctl --help
-cd "$HOME/.local/share/open-guardrail/current"
 ```
 
-From here you can run the demo or start the service below. To review the script
-and select a specific published version, download it first:
+To review the script and select a published version, save it in a separate
+working directory before running it. For example, in a fresh terminal:
 
 ```sh
-curl -fsSL https://alibaba.github.io/open-guardrail/install.sh -o install.sh
-less install.sh
-sh install.sh v0.1.0-alpha.1
+(
+  cd "$(mktemp -d)" || exit 1
+  curl -fsSL https://alibaba.github.io/open-guardrail/install.sh -o install.sh || exit 1
+  less install.sh
+  sh install.sh v0.1.0-alpha.1
+)
+```
+
+For the demo or service commands below, use the installed directory in place
+of the extraction directory. Keep scripts and persistent data outside it.
+Reinstallation checks all files in the existing version directory. If you
+already have data there, stop the service and back it up before moving it to
+a separate data directory. Point `--data-dir` at that directory to reuse it
+with the same version.
+
+```sh
+cd "$HOME/.local/share/open-guardrail/current"
 ```
 
 For independent [publisher verification](releases.md#verify-release-provenance),
@@ -80,7 +93,7 @@ real disposable files. Press Ctrl-C to stop the trial and remove its data.
 From the extraction directory:
 
 ```sh
-./open-guardrail serve
+./open-guardrail serve --data-dir "$HOME/.local/state/open-guardrail/alpha.1"
 ```
 
 On first start with an empty data directory, open <http://127.0.0.1:8080>

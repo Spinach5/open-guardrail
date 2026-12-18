@@ -3,7 +3,7 @@
 [English](../upgrade-beta.1.md) · [版本说明](../releases/v0.1.0-beta.1.md)
 
 beta.1 取代了[开发变更记录](../release-notes.md)中未公开的 alpha.2 候选包。下载和安装命令以 [beta.1 版本说明](../releases/v0.1.0-beta.1.md)为准。
-已下载 alpha.1 的用户请查看 [alpha.1 安装指南](https://github.com/alibaba/open-guardrail/blob/v0.1.0-alpha.1/docs/i18n/native-install.zh-CN.md)。服务、CLI、插件和文档应使用同一版本。
+已下载 alpha.1 的用户请查看 [alpha.1 安装指南](https://github.com/alibaba/open-guardrail/blob/v0.1.0-alpha.1/docs/releases/v0.1.0-alpha.1.md#first-experience)。服务、CLI、插件和文档应使用同一版本。
 
 ## 切换前
 
