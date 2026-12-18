@@ -685,8 +685,8 @@ svg { display: block; flex-shrink: 0; }
 .code-tabs {
   display: flex;
   align-items: center;
-  gap: 20px;
-  padding: 0 20px;
+  gap: clamp(8px, 2.5vw, 20px);
+  padding: 0 clamp(10px, 3vw, 20px);
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
@@ -735,14 +735,22 @@ svg { display: block; flex-shrink: 0; }
   min-height: 92px;
 }
 
-.download-panel, .plugin-panel { padding: 24px; }
-.download-panel > .download-version, .plugin-panel > p {
+.install-panel, .download-panel, .plugin-panel { padding: 24px; }
+.install-panel pre {
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.7;
+}
+.install-panel .command-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.quick-panel > .download-version, .plugin-panel > p {
   padding: 0;
   min-height: 0;
   border: 0;
   font-size: 13px;
 }
-.download-panel > .download-version {
+.quick-panel > .download-version {
   margin-bottom: 16px;
   color: var(--accent-bright);
   font-family: var(--mono);
@@ -775,7 +783,7 @@ svg { display: block; flex-shrink: 0; }
   color: var(--accent-bright);
   font-size: 12px;
 }
-.download-panel > .quick-note, .plugin-panel > .quick-note {
+.quick-panel > .quick-note {
   margin-top: 18px;
   padding: 16px 0 0;
   min-height: 0;

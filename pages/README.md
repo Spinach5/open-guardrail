@@ -22,6 +22,9 @@ The public content baseline and verified release assets are recorded in
 `src/release.mjs`. Keep this metadata, the download guide and the public source
 documentation aligned when updating a release. The website does not query a
 mutable GitHub release endpoint at runtime.
+The build publishes `src/install.sh` as `/open-guardrail/install.sh` on GitHub Pages.
+Keep its default tag in sync with `src/release.mjs`. The copyable command always
+uses the public Pages URL, even when previewing locally.
 
 ## Build and preview
 
@@ -37,7 +40,7 @@ npm run preview
 
 Open the printed local URL. All output is static HTML, CSS and JavaScript;
 documentation stays readable without JavaScript. Without JavaScript the navigation
-and all three installation panels remain visible, with a release-page download link.
+and all four installation panels remain visible, with a release-page download link.
 The assessment illustration, platform selector, tabs and clipboard controls need
 JavaScript. No API credentials, backend service or external analytics are used.
 Fonts use the local system stack; rendering makes no third-party font requests.

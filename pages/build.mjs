@@ -41,6 +41,7 @@ function shell(locale, body, {title, description, route = '', toc = false} = {})
 }
 
 const sourceCommands = 'git clone https://github.com/alibaba/open-guardrail.git\ncd open-guardrail';
+const installCommand = 'curl -fsSL https://alibaba.github.io/open-guardrail/install.sh | sh';
 
 function quickstart(locale) {
   const t = copy[locale];
@@ -48,9 +49,15 @@ function quickstart(locale) {
   const checksum = release.assets.find(a=>a.name==='SHA256SUMS');
   const plugin = release.assets.find(a=>a.name.endsWith('-install.tar.gz'));
   return `<section class="section quickstart" id="quickstart"><div class="container quickstart-grid"><div class="section-heading"><h2>${t.quickTitle}</h2><p class="prereq">${t.prereq}</p><a class="inline-link" href="${doc(locale,'getting-started')}">${t.fullGuide} ${arrow}</a></div><div class="quickstart-panel"><div class="code-tabs" role="tablist" aria-label="${t.quickNavigation}">${t.quickTabs.map((s,i)=>`<button id="quick-tab-${i}" type="button" role="tab" aria-selected="${i === 0}" aria-controls="quick-panel-${i}" ${i ? 'tabindex="-1"' : ''}>${s}</button>`).join('')}<button class="copy-button" type="button" aria-label="${t.copy}" title="${t.copy}" hidden>⧉</button></div>
-    <div id="quick-panel-0" class="quick-panel" role="tabpanel" aria-labelledby="quick-tab-0"><pre><code>${sourceCommands.split('\n').map(s=>`<span class="command-line"><span class="syntax-comment" aria-hidden="true">$ </span>${esc(s)}</span>`).join('')}</code></pre><p>${t.quickHints[0]}</p></div>
+    <div id="quick-panel-0" class="quick-panel install-panel" role="tabpanel" aria-labelledby="quick-tab-0">
+      <p class="download-version">${release.tag} · macOS / Linux · arm64 / amd64</p>
+      <pre><code><span class="command-line">${esc(installCommand)}</span></code></pre>
+      <div class="download-links"><a href="${base}install.sh">${t.viewInstaller} ↗</a><a href="${doc(locale,'native-install')}">${t.installGuide} →</a></div>
+      <p class="quick-note">${t.installHint}</p>
+    </div>
     <div id="quick-panel-1" class="quick-panel download-panel" role="tabpanel" aria-labelledby="quick-tab-1" hidden><p class="download-version">${release.tag} · Linux / macOS</p><label for="download-platform">${t.platform}</label><div class="download-controls"><select id="download-platform">${platforms.map(p=>`<option value="${p.key}">${p.label}</option>`).join('')}</select><a id="download-native" class="button" href="${platforms[0].url}">${t.downloadArchive} ↓</a></div><div class="download-links"><a href="${checksum.url}">SHA256SUMS ↗</a><a href="${doc(locale,'native-install')}">${t.installGuide} →</a></div><p class="quick-note">${t.quickHints[1]}</p><noscript><a class="inline-link" href="${release.url}">${t.releaseDownloads} ↗</a></noscript></div>
     <div id="quick-panel-2" class="quick-panel plugin-panel" role="tabpanel" aria-labelledby="quick-tab-2" hidden><p>${t.pluginIntro}</p><a class="button" href="${doc(locale,'plugin-trial')}">${t.pluginGuide} →</a><a class="inline-link" href="${plugin.url}">${t.downloadPlugin} ↗</a><p class="quick-note">${t.quickHints[2]}</p></div>
+    <div id="quick-panel-3" class="quick-panel" role="tabpanel" aria-labelledby="quick-tab-3" hidden><pre><code>${sourceCommands.split('\n').map(s=>`<span class="command-line"><span class="syntax-comment" aria-hidden="true">$ </span>${esc(s)}</span>`).join('')}</code></pre><p>${t.sourcePrereq} ${t.quickHints[0]}</p></div>
   </div></div></section>`;
 }
 
@@ -134,6 +141,7 @@ async function renderDoc(locale, item) {
 
 await rm(dist, {recursive:true,force:true});
 await mkdir(path.join(dist,'assets'),{recursive:true});
+await cp(path.join(root,'src/install.sh'),path.join(dist,'install.sh'));
 for (const file of ['style.css','noscript.css','site.js','demo.mjs','copy.mjs','downloads.mjs','release.mjs','favicon.svg','social-preview.png','social-preview-zh.png']) await cp(path.join(root,'src',file),path.join(dist,'assets',file));
 await cp(path.join(repo,'docs/media/first-batch-run.mp4'),path.join(dist,'assets/first-batch-run.mp4'));
 await cp(path.join(repo,'docs/images'),path.join(dist,'assets/images'),{recursive:true});

@@ -8,7 +8,7 @@ test('both locales cover the same content and complete plugin prerequisites',()=
   for (const t of Object.values(copy)) {
     assert.equal(t.nav.length,2);
     for (const prerequisite of ['Node.js','22+','24.9+','pnpm']) assert.ok(t.quickHints[2].includes(prerequisite));
-    assert.equal(t.quickTabs.length,3);
+    assert.equal(t.quickTabs.length,4);
   }
 });
 test('release downloads cover all supported platforms and one matching plugin bundle',()=>{

@@ -73,14 +73,18 @@ export const copy = {
     "realDemo": "Run the real cleanup demo",
     "quickTitle": "Try OpenGuardrail locally",
     "quickTabs": [
-      "First batch · Source",
-      "Native binaries · Download",
-      "Cleanup · Plugin"
+      "Quick install",
+      "Download",
+      "Plugin",
+      "Source"
     ],
     "copy": "Copy commands",
     "copied": "Copied",
     "copyFailed": "Copy unavailable — select the commands",
-    "prereq": "For the source walkthrough, use Git, Make, Python 3.9+, the Go version in go.mod and a coding agent with shell access (Claude Code, Cursor, Codex, etc.).",
+    "prereq": "Copy the command into your terminal to install the server and CLI. No Go, Node.js or Python required.",
+    "viewInstaller": "View script",
+    "installHint": "Detects your platform and checks SHA-256 before unpacking. Commands go in ~/.local/bin. Follow the PATH instructions if prompted, then run guardrailctl --help.",
+    "sourcePrereq": "For the source walkthrough, use Git, Make, Python 3.9+, the Go version in go.mod and a coding agent with shell access (Claude Code, Cursor, Codex, etc.).",
     "quickHints": [
       "First-batch rollout scenario: open the checkout in your coding agent and ask: Use $open-guardrail-demo to check the first batch and tell me whether the next batch can proceed.",
       "Prebuilt native binaries (no Go, Node.js or Python needed for the service and CLI; Python 3.9+ for the optional cleanup demo). For the separate MCP plugin before the next tagged release, install with go install github.com/alibaba/open-guardrail/cmd/guardrailctl-mcp@main and invoke guardrailctl mcp.",
@@ -228,14 +232,18 @@ export const copy = {
     "realDemo": "运行真实文件清理 Demo",
     "quickTitle": "在本地体验 OpenGuardrail",
     "quickTabs": [
-      "首批检查 · 源码",
-      "原生二进制 · 下载",
-      "文件清理 · 插件"
+      "一键安装",
+      "手动下载",
+      "插件",
+      "源码"
     ],
     "copy": "复制命令",
     "copied": "已复制",
     "copyFailed": "无法自动复制，请选择命令文本",
-    "prereq": "源码体验需要 Git、Make、Python 3.9+、go.mod 指定的 Go 版本，以及支持执行命令的 AI 编程助手（如 Claude Code、Cursor、Codex 等）。",
+    "prereq": "复制命令到终端执行，即可安装服务端和 CLI。无需 Go、Node.js 或 Python。",
+    "viewInstaller": "查看脚本",
+    "installHint": "自动识别平台，校验 SHA-256 后解压。命令安装到 ~/.local/bin。如有提示，请先配置 PATH，再运行 guardrailctl --help。",
+    "sourcePrereq": "源码体验需要 Git、Make、Python 3.9+、go.mod 指定的 Go 版本，以及支持执行命令的 AI 编程助手（如 Claude Code、Cursor、Codex 等）。",
     "quickHints": [
       "首批发布复核场景：在你的 AI 编程助手中打开仓库，发送：“用 $open-guardrail-demo 跑一遍首批检查，告诉我下一批能不能发。”",
       "预构建原生二进制（运行服务与 CLI 无需 Go / Node.js / Python；可选文件清理示例需 Python 3.9+）。在新版 Release 发布前，可通过 go install github.com/alibaba/open-guardrail/cmd/guardrailctl-mcp@main 安装独立 MCP 插件，并使用 guardrailctl mcp 调用。",

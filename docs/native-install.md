@@ -1,9 +1,44 @@
 # Install the native preview
 
-For the alpha.2 candidate, see [upgrade and smoke tests](upgrade-alpha.2.md).
+Moving from alpha.1 to beta.1? Skip the unpublished alpha.2 candidate.
+Read the [beta.1 release notes](releases/v0.1.0-beta.1.md) and
+[upgrade guide](upgrade-beta.1.md) before switching.
 
 This guide covers **v0.1.0-alpha.1**. The server and CLI run directly on
 Linux or macOS without Go, Node.js or Python. The optional demo needs Python 3.9+.
+
+## Quick install
+
+On macOS or Linux (arm64 or amd64), run this in your terminal:
+
+```sh
+curl -fsSL https://alibaba.github.io/open-guardrail/install.sh | sh
+```
+
+The [installer](https://alibaba.github.io/open-guardrail/install.sh) downloads the
+native archive and checks its SHA-256 against the same release's `SHA256SUMS`.
+It keeps the full package under `~/.local/share/open-guardrail/`, links the server,
+CLI and any bundled CLI plugins into `~/.local/bin`, and leaves your shell profile
+and existing commands alone. No sudo or background service is required.
+If prompted, add the first line to your shell profile and run it now:
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+guardrailctl --help
+cd "$HOME/.local/share/open-guardrail/current"
+```
+
+From here you can run the demo or start the service below. To review the script
+and select a specific published version, download it first:
+
+```sh
+curl -fsSL https://alibaba.github.io/open-guardrail/install.sh -o install.sh
+less install.sh
+sh install.sh v0.1.0-alpha.1
+```
+
+For independent [publisher verification](releases.md#verify-release-provenance),
+use the manual download below before installing.
 
 ## Download for your platform
 

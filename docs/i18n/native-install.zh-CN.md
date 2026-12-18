@@ -1,8 +1,38 @@
 # 安装原生预览版
 
-使用 alpha.2 候选包时，请查看[升级与验收指南](upgrade-alpha.2.zh-CN.md)。
+从 alpha.1 切换到 beta.1 时，跳过未公开的 alpha.2 候选包。
+请先阅读 [beta.1 版本说明](../releases/v0.1.0-beta.1.md)和[升级与验收指南](upgrade-beta.1.zh-CN.md)。
 
 本页介绍已发布的 **v0.1.0-alpha.1**。服务与 CLI 可直接在 Linux 或 macOS 运行，无需 Go、Node.js 或 Python。可选 Demo 需要 Python 3.9+。
+
+## 一键安装
+
+在 macOS 或 Linux（arm64 或 amd64）的终端执行以下命令。
+
+```sh
+curl -fsSL https://alibaba.github.io/open-guardrail/install.sh | sh
+```
+
+[安装脚本](https://alibaba.github.io/open-guardrail/install.sh)会自动选择原生归档，按同一版本的 `SHA256SUMS` 校验 SHA-256。
+完整包保存在 `~/.local/share/open-guardrail/`，服务端、CLI 和包内自带的 CLI 插件通过符号链接放入 `~/.local/bin`。
+脚本无需 sudo，不修改 Shell 配置、不覆盖已有的其他命令，也不会自动启动服务。
+如有 PATH 提示，请将第一行加入 Shell 配置并在当前终端执行。
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+guardrailctl --help
+cd "$HOME/.local/share/open-guardrail/current"
+```
+
+进入该目录后，可按下文体验 Demo 或启动服务。也可以先下载并查看脚本，再指定已公开的版本安装。
+
+```sh
+curl -fsSL https://alibaba.github.io/open-guardrail/install.sh -o install.sh
+less install.sh
+sh install.sh v0.1.0-alpha.1
+```
+
+如需独立[验证发布者身份](../releases.md#verify-release-provenance)，请按下文手动下载，核验后再安装。
 
 ## 选择平台下载
 
