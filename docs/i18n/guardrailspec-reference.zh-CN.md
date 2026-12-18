@@ -81,9 +81,11 @@ spec:
 
 ## YAML 与 Scene 的边界
 
+Scene 的 `runTtlSeconds` 决定 Run 的截止时间，Spec 中的 `spec.validForSeconds` 决定决策有效期。详见[场景与策略](scenes-and-specs.zh-CN.md)。
+
 ## 发布与使用
 
-启动服务并使用管理员 CLI 会话，从仓库根目录发布 YAML：
+[启动服务](run-walkthrough.zh-CN.md)后，在保存 `file-cleanup.yaml` 的目录中运行以下命令。
 
 ```sh
 guardrailctl scene create --key file-cleanup --name 'File cleanup' \
