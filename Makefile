@@ -33,11 +33,17 @@ check-dependency-notices:
 
 test: test-go test-web test-python test-scripts
 
-test-go: check-generated
+test-go: check-generated test-go-sdk
 	sh scripts/check-toolchain.sh
-	test -z "$$(gofmt -l cmd internal api migrations storage web)"
+	test -z "$$(gofmt -l cmd internal api migrations storage web sdks/go)"
 	$(GO) vet ./...
 	$(GO) test -race ./...
+
+.PHONY: test-go-sdk
+test-go-sdk:
+	test -z "$$(gofmt -l sdks/go)"
+	cd sdks/go && $(GO) vet ./...
+	cd sdks/go && $(GO) test -race ./...
 
 test-fuzz:
 	$(GO) test ./internal/domain/spec -run '^$$' -fuzz '^FuzzValidateSpec$$' -fuzztime "$(FUZZ_TIME)" -fuzzminimizetime=5s -parallel "$(FUZZ_PARALLEL)" -timeout=2m
@@ -77,7 +83,9 @@ test-agent-plugins: build
 	OPEN_GUARDRAIL_BINARIES="$(CURDIR)/bin" $(PYTHON) -B -m unittest discover -s integrations/agent-plugins -p 'test_*.py' -v
 	OPEN_GUARDRAIL_BINARIES="$(CURDIR)/bin" $(NODE) --test integrations/agent-plugins/test/*.test.mjs
 
-test-scripts:
+# The existing CI gate invokes this target after the root-module Go tests.
+# Keep the independent SDK in that gate as well as in test-go.
+test-scripts: test-go-sdk
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) scripts/assemble-release.test.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) scripts/plugin-release.test.py
 	sh scripts/check-generated.test.sh

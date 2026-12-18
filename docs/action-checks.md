@@ -3,7 +3,7 @@
 `POST /runtime/v1alpha1/actions:check` selects the current business-risk
 assessment. The gateway performs base authorization on every request and maps a trusted
 route to a Scene. The resource platform validates the current version/batch and
-executes the eventual action atomically.
+executes the eventual action atomically. The SDK has no gateway-specific dependencies.
 Runtime Override, new CLI commands and enforcement modes are outside this change.
 
 ## Enablement
@@ -82,7 +82,8 @@ preserves old evidence. Every operator still needs fresh authorization from the 
 ## Response and credential rules
 
 HTTP 200 responses use Cache-Control no-store, outcome and replayed. OpenAPI names
-are ActionCheckResponse and ActionCheckOutcome.
+are ActionCheckResponse and ActionCheckOutcome; the SDK wraps the generated
+response in ActionCheckResult.
 
 | outcome | Required result and gateway behavior |
 | --- | --- |
@@ -103,3 +104,34 @@ deadline; shorter TTL is accepted. Optional terminal Revision metadata must matc
 the Run. Terminal responses cannot carry submission credentials/URLs. Unknown or
 contradictory outcomes fail closed. The server fetches Revision content for OPEN
 and full final evidence for DENY; ALLOW omits the evidence body.
+
+## Go SDK
+
+```go
+result, err := client.CheckAction(ctx, guardrail.CheckActionRequest{
+    SceneKey: "deployment",
+    BusinessID: "release-123",
+    Resources: []openapi.ResourceReference{{Kind: "application", Id: "7"}},
+    ChangeSet: map[string]any{
+        "applicationId": "7", "deployId": "123", "targetVersion": "8", "batch": 2,
+    },
+}, nil) // explicit *RequestOptions; nil uses defaults
+if err != nil { return err }
+switch {
+case result.NeedsEvidence():
+    // Block and dispatch evidence collection; persist the first credential securely.
+case result.IsAllowed():
+    // Execute through the resource platform's state/idempotency check.
+case result.IsDenied():
+    // Present accepted evidence; keep execution blocked.
+case result.IsNotEnabled():
+    // Apply the gateway's explicit policy after base authorization.
+}
+```
+
+Select the module using the [SDK installation guide](../sdks/go/README.md).
+The SDK retries the action-check POST only when enabled with `WithMaxRetries(n)`
+for positive n. Transport failures and HTTP 429/502/503/504 can trigger a fresh
+check without an Idempotency-Key. If the first response was lost, the service
+may reuse the Run without returning its credential. The SDK never rotates
+credentials automatically.
