@@ -21,7 +21,7 @@ Policy 由系统生成的 `policyId` 标识。创建 Policy 时向
 
 ## 初始化 Scene
 
-使用管理页面或管理员 CLI 会话，在源码或解压归档的根目录运行命令。登录与凭据设置见[快速开始](../getting-started.md)。
+[启动服务](run-walkthrough.zh-CN.md)后，在源码或解压归档的根目录运行以下命令。
 
 ```sh
 guardrailctl scene create --key recovery --name Recovery \
@@ -30,21 +30,14 @@ guardrailctl scene create --key recovery --name Recovery \
 
 创建 Scene 时会校验 YAML，并原子创建 Scene、默认 Policy、修订 1 及其激活记录。修改已有 Policy 时先用 `policy draft save` 保存草稿，再用 `policy draft publish` 发布，最后用 `policy revision activate <policyId> <revisionId>` 激活返回的修订 ID。
 
-管理员也可以调用 `POST /api/v1alpha1/scenes/{key}:initialize`，提供 `name`、`defaultPolicyName`、`yaml` 和 `Idempotency-Key`。相同键和请求返回原有资源；请求内容发生变化，或 Scene 已通过另一请求初始化时，返回冲突。
+API 客户端也可以调用 `POST /api/v1alpha1/scenes/{key}:initialize`，提供 `name`、`defaultPolicyName`、`yaml` 和 `Idempotency-Key`。相同键和请求返回原有资源；请求内容发生变化，或 Scene 已通过另一请求初始化时，返回冲突。
 
 ## 场景创建者
 
-Scene 响应通过只读的 `createdBy` 返回认证创建者。新建 Scene 从服务端认证作用域写入
+Scene 响应通过只读的 `createdBy` 返回创建者。新建 Scene 从请求作用域写入
 创建者，缺少合法身份时拒绝初始化。编辑已有 Scene 或重放初始化请求不会替换创建者。
 
-历史 Scene 没有可靠创建者记录时保留 SQL `NULL`，返回 `"createdBy": null`。
-不使用占位身份，也不从默认 Policy 的维护者列表推断归属，因为默认 Policy 可以更换，
-维护者列表也可以修改或转移。
-
-SQLite 和 PostgreSQL 应用 `00010_scene_created_by.sql`。
-在 `auto` 迁移模式下，旧二进制会拒绝版本 10 的数据库，因此回滚遵循
-[标准备份与恢复流程](../releases.md)；在 `external` 模式下，回滚时保留新增的可空字段，
-避免丢失已记录的归属。另见[数据库迁移模式](../configuration.md#schema-migration-mode)。
+新数据库的内置结构包含创建者字段。使用外部管理的数据库时，需在启动前准备相同字段。详见[数据库迁移模式](../configuration.md#schema-migration-mode)。
 
 ## 编辑与发布
 

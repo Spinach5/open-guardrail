@@ -31,6 +31,9 @@ columns and removes `spec_key` and its index.
 
 ## Initialize a Scene
 
+From the checkout or extracted archive, run the following command against a
+[running service](run-walkthrough.md).
+
 ```sh
 guardrailctl scene create --key recovery --name Recovery \
   --spec ./examples/policies/recovery.yaml
@@ -42,15 +45,15 @@ default Policy, Revision 1 and activation. Update an existing Policy with
 `guardrailctl policy draft publish`, then activate the returned Revision ID with
 `guardrailctl policy revision activate <policyId> <revisionId>`.
 
-Administrators can also call `POST /api/v1alpha1/scenes/{key}:initialize` with
+API clients can call `POST /api/v1alpha1/scenes/{key}:initialize` with
 `name`, `defaultPolicyName`, `yaml` and `Idempotency-Key`. The same key and request
 return the original resources; a changed request or a separately initialized
 Scene returns a conflict.
 
 ## Scene creator
 
-Scene responses expose the authenticated creator as read-only `createdBy`. New
-Scenes persist the actor from the authenticated server scope and reject
+Scene responses expose the recorded creator as read-only `createdBy`. New
+Scenes persist the actor from the request scope and reject
 initialization without a valid actor. Editing an existing Scene or replaying
 initialization never replaces its creator.
 
