@@ -1,6 +1,7 @@
 // Standalone management uses direct same-origin API requests.
 (() => {
   const el = id => document.getElementById(id);
+  const specTooLarge = yaml => new TextEncoder().encode(yaml).length > 1024 * 1024;
   let generation = 0, scene = null, policy = null, draft = null, revisions = [], busy = false;
   let editing = false, activeRevision = null, previewFailed = false;
   let revisionBefore = 0, revisionNext = null, revisionPrevious = [];
@@ -273,6 +274,7 @@
     event.preventDefault();
     if (!mayDiscard()) return;
     const data = Object.fromEntries(new FormData(event.currentTarget));
+    if (specTooLarge(data.yaml)) { notice("specTooLarge"); return; }
     return action(async current => {
       const url = "/api/v1alpha1/scenes/" + encodeURIComponent(data.key) + ":initialize";
       const body = {name: data.name, defaultPolicyName: data.defaultPolicyName, yaml: data.yaml};
@@ -348,7 +350,7 @@
   el("save-spec").addEventListener("click", () => action(async current => {
     if (!editing) return;
     const yaml = el("spec-yaml").value;
-    if (new TextEncoder().encode(yaml).length > 65536) { notice("specTooLarge"); return; }
+    if (specTooLarge(yaml)) { notice("specTooLarge"); return; }
     const saved = await request(path("/draft"), "PUT", {yaml});
     if (current !== generation) return;
     draft = saved;

@@ -19,6 +19,10 @@ import (
 
 const sceneResponseLimit = 512 * 1024
 
+// SpecResponseLimit covers a YAML document (up to six JSON bytes per
+// input byte) and the surrounding scene, draft or revision metadata.
+const SpecResponseLimit = 6*specdomain.MaxYAMLBytes + sceneResponseLimit
+
 type sceneOptions struct {
 	server, key, name, specFile string
 	publish                     bool
@@ -47,7 +51,7 @@ func runScene(args []string, out io.Writer) error {
 	if err != nil {
 		return usageError(err.Error())
 	}
-	client, err := newSceneClient(opts.server, "")
+	client, err := newCompatibleClient(opts.server, "", SpecResponseLimit)
 	if err != nil {
 		return err
 	}
@@ -103,7 +107,7 @@ func applyScene(opts sceneOptions, client *apiClient, out io.Writer) error {
 		if err != nil {
 			return transportError(err, true)
 		}
-		if err = validateResponse(created, sceneResponseLimit, "Scene initialization", true); err != nil {
+		if err = validateResponse(created, SpecResponseLimit, "Scene initialization", true); err != nil {
 			return err
 		}
 		if created.JSON201 == nil || created.JSON201.Scene.Key != opts.key || created.JSON201.Revision.Id == "" {
@@ -144,7 +148,7 @@ func applyScene(opts sceneOptions, client *apiClient, out io.Writer) error {
 		if lookupErr != nil {
 			return transportError(lookupErr, false)
 		}
-		if err = validateResponse(active, sceneResponseLimit, "Revision lookup", false); err != nil {
+		if err = validateResponse(active, SpecResponseLimit, "Revision lookup", false); err != nil {
 			return err
 		}
 		if active.JSON200 == nil || active.JSON200.Id != *policy.ActiveRevisionId || active.JSON200.PolicyId != policyID || active.JSON200.Status != "PUBLISHED" {
@@ -161,7 +165,7 @@ func applyScene(opts sceneOptions, client *apiClient, out io.Writer) error {
 	}
 	saveDraft := draftResponse.StatusCode() == http.StatusNotFound
 	if !saveDraft {
-		if err = validateResponse(draftResponse, sceneResponseLimit, "Draft Revision lookup", false); err != nil {
+		if err = validateResponse(draftResponse, SpecResponseLimit, "Draft Revision lookup", false); err != nil {
 			return err
 		}
 		if draftResponse.JSON200 == nil || draftResponse.JSON200.PolicyId != policyID || draftResponse.JSON200.Status != "DRAFT" {
@@ -174,7 +178,7 @@ func applyScene(opts sceneOptions, client *apiClient, out io.Writer) error {
 		if err != nil {
 			return transportError(err, true)
 		}
-		if err = validateResponse(saved, sceneResponseLimit, "Draft Revision save", true); err != nil {
+		if err = validateResponse(saved, SpecResponseLimit, "Draft Revision save", true); err != nil {
 			return err
 		}
 		if saved.JSON200 == nil || saved.JSON200.Id == "" || saved.JSON200.PolicyId != policyID || saved.JSON200.Status != "DRAFT" || saved.JSON200.Yaml != yaml {
@@ -193,7 +197,7 @@ func applyScene(opts sceneOptions, client *apiClient, out io.Writer) error {
 		if err != nil {
 			return scenePublishError(transportError(err, true), result.DraftChanged)
 		}
-		if err = validateResponse(published, sceneResponseLimit, "Revision publication", true); err != nil {
+		if err = validateResponse(published, SpecResponseLimit, "Revision publication", true); err != nil {
 			return scenePublishError(err, result.DraftChanged)
 		}
 		if published.JSON201 == nil || published.JSON201.Id == "" || published.JSON201.PolicyId != policyID {
@@ -254,7 +258,7 @@ func readSpecFile(path string) (string, error) {
 		return "", usageError("cannot read --spec file")
 	}
 	if len(contents) > specdomain.MaxYAMLBytes {
-		return "", usageError("--spec exceeds the 65,535-byte limit")
+		return "", usageError("--spec exceeds the 1 MiB limit")
 	}
 	if !utf8.Valid(contents) {
 		return "", usageError("--spec must contain valid UTF-8")

@@ -17,8 +17,6 @@ import (
 	"github.com/alibaba/open-guardrail/internal/pack"
 )
 
-const maxResponse = 2 << 20
-
 type Client struct {
 	Server string
 	api    *contract.ClientWithResponses
@@ -30,7 +28,7 @@ func New(ctx context.Context, server string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	base, err := ctlcmd.NewPluginClient(ctx, server, maxResponse)
+	base, err := ctlcmd.NewPluginClient(ctx, server, ctlcmd.SpecResponseLimit)
 	if err != nil {
 		return nil, err
 	}

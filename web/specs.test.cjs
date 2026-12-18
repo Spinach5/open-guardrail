@@ -386,11 +386,36 @@ test("late requests cannot restore Spec content after the editor restarts", asyn
   assert.equal(p.elements.get("scene-select").children.length, 0);
   assert.equal(p.elements.get("spec-editor").hidden, true);
 });
-test("oversized drafts do not send a request", async () => {
+test("scene initialization checks the UTF-8 byte limit before sending", async () => {
   const p = page(); p.ctx.window.SpecUI.init(); await settle();
-  p.elements.get("spec-yaml").value = "中".repeat(30000);
+  const form = p.elements.get("scene-create-form");
+  const yaml = "中".repeat(Math.floor(1024 * 1024 / 3)) + "x";
+  let sent = 0;
+  p.ctx.fetch = async (url, opts) => {
+    if (url.endsWith(":initialize")) sent++;
+    throw Error("stop after capture");
+  };
+  form.values = {key: "test", name: "Test", defaultPolicyName: "default", yaml: yaml + "x"};
+  const submit = () => form.handlers.submit({currentTarget: form, preventDefault() {}});
+  await submit();
+  assert.equal(sent, 0);
+  assert.equal(p.elements.get("spec-message").textContent, "specTooLarge");
+  form.values.yaml = yaml;
+  await submit();
+  assert.equal(sent, 1);
+});
+test("drafts accept exactly 1 MiB and reject one extra UTF-8 byte before sending", async () => {
+  const p = page(); p.ctx.window.SpecUI.init(); await settle();
+  const input = p.elements.get("spec-yaml");
+  const limit = 1024 * 1024;
+  input.value = "中".repeat(Math.floor(limit / 3)) + "x";
+  const saves = () => p.calls.filter(c => c.url.endsWith("/draft") && c.method === "PUT");
   await p.elements.get("save-spec").handlers.click();
-  assert.equal(p.calls.some(c => c.url.endsWith("/draft") && c.method === "PUT"), false);
+  assert.equal(saves().length, 1);
+  assert.equal(p.state.draft.yaml, input.value);
+  input.value += "x";
+  await p.elements.get("save-spec").handlers.click();
+  assert.equal(saves().length, 1);
   assert.equal(p.elements.get("spec-message").textContent, "specTooLarge");
 });
 async function routedPage() {

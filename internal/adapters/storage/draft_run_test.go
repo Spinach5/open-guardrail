@@ -20,7 +20,9 @@ func TestDraftBindingRunKeepsItsSpec(t *testing.T) {
 			store := identityStore(t, backend.name)
 			scope := spec.Scope{WorkspaceID: "default", ProjectID: "default", ActorID: "admin"}
 			service := spec.New(store.Specs())
-			initial, _, err := service.InitializeScene(ctx, scope, "recovery", "Recovery", "Policy", sampleSpec, "init")
+			// A published Run must preserve YAML beyond the old MySQL TEXT limit.
+			source := sampleSpec + "\n# " + strings.Repeat("中", 24000)
+			initial, _, err := service.InitializeScene(ctx, scope, "recovery", "Recovery", "Policy", source, "init")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -38,7 +40,7 @@ func TestDraftBindingRunKeepsItsSpec(t *testing.T) {
 				t.Fatal(err)
 			}
 			var publishedYAML, publishedCanonical string
-			if err := store.db.QueryRowContext(ctx, "SELECT spec_yaml,spec_canonical_json FROM guardrail_run WHERE run_id=$1", published.ID).Scan(&publishedYAML, &publishedCanonical); err != nil || publishedYAML != sampleSpec || publishedCanonical != canonical {
+			if err := store.db.QueryRowContext(ctx, "SELECT spec_yaml,spec_canonical_json FROM guardrail_run WHERE run_id=$1", published.ID).Scan(&publishedYAML, &publishedCanonical); err != nil || publishedYAML != source || publishedCanonical != canonical {
 				t.Fatalf("published Run Spec was not frozen: err=%v", err)
 			}
 			firstYAML := sampleSpec

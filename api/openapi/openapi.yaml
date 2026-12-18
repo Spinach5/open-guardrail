@@ -410,7 +410,7 @@ components:
       description: >
         Schema for YAML content at publication. validForSeconds is an integer from 1 to 9007199254740991;
         all other scalars are strings. Run timeout is not part of this YAML.
-        One YAML document, at most 65,535 bytes, 4096 nodes and nesting depth 16.
+        One YAML document, at most 1 MiB (1,048,576 UTF-8 bytes), 4096 nodes and nesting depth 16.
         Duplicate keys, anchors, aliases, custom tags, unknown fields and implicit scalar coercions are rejected.
         Canonicalization uses RFC 8785 rules for this fixed schema. The numeric range is
         restricted to IEEE 754 safe integers; out-of-range values are rejected without rounding.

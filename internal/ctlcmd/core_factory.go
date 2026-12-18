@@ -14,6 +14,7 @@ import (
 	"github.com/alibaba/open-guardrail/internal/adapters/security"
 	runapp "github.com/alibaba/open-guardrail/internal/application/run"
 	"github.com/alibaba/open-guardrail/internal/domain/resource"
+	specdomain "github.com/alibaba/open-guardrail/internal/domain/spec"
 	"github.com/spf13/cobra"
 )
 
@@ -127,7 +128,7 @@ func (c *coreCLI) addSceneCommands() {
 			return c.opts.Usage("--key, --name and --spec are required")
 		}
 		c.opts.SetOperationID(sceneOperation)
-		data, err := c.opts.ReadFile(spec, 256<<10)
+		data, err := c.opts.ReadFile(spec, specdomain.MaxYAMLBytes)
 		if err != nil {
 			return err
 		}
@@ -168,7 +169,7 @@ func (c *coreCLI) addPolicyCommands() {
 		if saveSpec == "" {
 			return c.opts.Usage("--spec is required")
 		}
-		data, err := c.opts.ReadFile(saveSpec, 256<<10)
+		data, err := c.opts.ReadFile(saveSpec, specdomain.MaxYAMLBytes)
 		if err != nil {
 			return err
 		}
@@ -184,7 +185,7 @@ func (c *coreCLI) addPolicyCommands() {
 		var data []byte
 		if publishSpec != "" {
 			var err error
-			data, err = c.opts.ReadFile(publishSpec, 256<<10)
+			data, err = c.opts.ReadFile(publishSpec, specdomain.MaxYAMLBytes)
 			if err != nil {
 				return err
 			}

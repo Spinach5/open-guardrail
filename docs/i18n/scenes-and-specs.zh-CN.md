@@ -68,7 +68,7 @@ Policy 响应包含元数据和激活修订指针。通过 `GET /api/v1alpha1/po
 
 Policy 可以归档和恢复，但归档前必须先更换默认策略并移除指向该策略的所有资源绑定。已发布修订和已有 Run 保持不变。归档策略不能编辑、发布、激活或用于创建 Run；其中已有草稿仍可读取。归档不删除或发布草稿；恢复 Policy 后，可以继续编辑和发布同一份草稿。
 
-GuardrailSpec YAML 使用 `apiVersion: guardrail.open/v1alpha1` 和 `kind: GuardrailSpec`。解析器拒绝重复键、锚点、别名、未知字段和无效约束，文件上限为 65,535 字节。`spec.validForSeconds` 控制最终 Decision 的有效期，Scene 的 `runTtlSeconds` 控制 Run 截止时间。另见 [OpenAPI 契约](../../api/openapi/openapi.yaml)和 [Run 生命周期](../runs.md#run-state-and-decision-validity)。
+GuardrailSpec YAML 使用 `apiVersion: guardrail.open/v1alpha1` 和 `kind: GuardrailSpec`。解析器拒绝重复键、锚点、别名、未知字段和无效约束，文件上限为 1 MiB（按 UTF-8 编码计算，共 1,048,576 字节）。`spec.validForSeconds` 控制最终 Decision 的有效期，Scene 的 `runTtlSeconds` 控制 Run 截止时间。另见 [OpenAPI 契约](../../api/openapi/openapi.yaml)和 [Run 生命周期](../runs.md#run-state-and-decision-validity)。
 
 ## 读取已发布历史
 

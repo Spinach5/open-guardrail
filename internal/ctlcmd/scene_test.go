@@ -23,6 +23,7 @@ func TestSceneApplyInitializeAndUpdate(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "recovery.yaml")
 	firstYAML := "apiVersion: guardrail.open/v1alpha1\nkind: GuardrailSpec\n"
+	firstYAML += "# " + strings.Repeat("x", 600<<10) + "\n"
 	if err := os.WriteFile(file, []byte(firstYAML), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -65,12 +66,13 @@ func TestSceneApplyRepeatDoesNotDownloadLargeHistory(t *testing.T) {
 		t.Fatal("initialization returned no Revision")
 	}
 	state.mu.Lock()
-	for i := 0; i < 16; i++ {
-		state.revisions = append(state.revisions, spec.PolicyRevision{ID: fmt.Sprintf("rev_other_%d", i), PolicyID: "pol_1", YAML: strings.Repeat("# history\n", 6000)})
+	historicalYAML := "# " + strings.Repeat("x", specdomain.MaxYAMLBytes-2)
+	for i := 0; i < 7; i++ {
+		state.revisions = append(state.revisions, spec.PolicyRevision{ID: fmt.Sprintf("rev_other_%d", i), PolicyID: "pol_1", YAML: historicalYAML})
 	}
 	history, err := json.Marshal(state.revisions)
 	state.mu.Unlock()
-	if err != nil || len(history) <= sceneResponseLimit {
+	if err != nil || len(history) <= SpecResponseLimit {
 		t.Fatal("fixture must exceed the client history response limit")
 	}
 	repeated := runSceneApplyForTest(t, args)
@@ -156,7 +158,7 @@ func TestReadSpecFileErrors(t *testing.T) {
 	}
 	large := filepath.Join(dir, "large")
 	_ = os.WriteFile(large, bytes.Repeat([]byte("a"), specdomain.MaxYAMLBytes+1), 0600)
-	if _, err := readSpecFile(large); err == nil || !strings.Contains(err.Error(), "65,535-byte") {
+	if _, err := readSpecFile(large); err == nil || !strings.Contains(err.Error(), "1 MiB") {
 		t.Fatalf("err=%v", err)
 	}
 	invalid := filepath.Join(dir, "invalid")

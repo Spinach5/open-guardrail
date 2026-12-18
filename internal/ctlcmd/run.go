@@ -59,7 +59,11 @@ func runRun(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	client, err := newRunClient(opts.server, credential.Token)
+	limit := int64(runResponseLimit)
+	if command == "revision" {
+		limit = SpecResponseLimit
+	}
+	client, err := newCompatibleClient(opts.server, credential.Token, limit)
 	if err != nil {
 		return err
 	}
@@ -81,7 +85,7 @@ func runRun(args []string, out io.Writer) error {
 		if err != nil {
 			return transportError(err, false)
 		}
-		if err = validateResponse(result, runResponseLimit, "Run content lookup", false); err != nil {
+		if err = validateResponse(result, limit, "Run content lookup", false); err != nil {
 			return err
 		}
 		if result.JSON200 == nil || result.JSON200.Id == "" || (result.JSON200.Digest == nil || *result.JSON200.Digest == "") {

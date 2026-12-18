@@ -19,6 +19,9 @@ import (
 	specdomain "github.com/alibaba/open-guardrail/internal/domain/spec"
 )
 
+// Allow for JSON escaping and the fields surrounding the raw YAML document.
+const maxSpecRequestBytes = 6*specdomain.MaxYAMLBytes + 4096
+
 var modelID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$`)
 var modelSceneKey = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$`)
 
@@ -382,7 +385,7 @@ func (s *server) modelPolicyRoute(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		var in contract.PolicyDraftRequest
-		if !s.decodeModel(w, r, &in, 6*specdomain.MaxYAMLBytes+4096) {
+		if !s.decodeModel(w, r, &in, maxSpecRequestBytes) {
 			return
 		}
 		p, err := s.options.ModelSpecs.SavePolicyDraft(r.Context(), scope, id, in.Yaml)
@@ -429,7 +432,7 @@ func (s *server) modelPolicyRoute(w http.ResponseWriter, r *http.Request) {
 		}
 		draft := parts[1] == "draft:publish"
 		var in contract.PolicyDraftRequest
-		if !s.decodeModel(w, r, &in, 6*specdomain.MaxYAMLBytes+4096, "yaml") {
+		if !s.decodeModel(w, r, &in, maxSpecRequestBytes, "yaml") {
 			return
 		}
 		var metadata json.RawMessage

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -82,8 +83,28 @@ type publicCoreTransport struct {
 	retryAfter                                     time.Duration
 }
 
+// CoreResponseLimit matches the original command path before workspace routing.
+// Only endpoints that echo a Spec need the larger response budget.
+func CoreResponseLimit(method, endpoint string) int64 {
+	for _, pattern := range []string{
+		"POST /api/v1alpha1/scenes/*:initialize",
+		"GET /api/v1alpha1/policies/*/draft",
+		"PUT /api/v1alpha1/policies/*/draft",
+		"POST /api/v1alpha1/policies/*/draft:publish",
+		"POST /api/v1alpha1/policies/*/revisions",
+		"GET /api/v1alpha1/policy-revisions/*",
+		"GET /runtime/v1alpha1/runs/*/policy-revision",
+	} {
+		if ok, _ := path.Match(pattern, method+" "+endpoint); ok {
+			return SpecResponseLimit
+		}
+	}
+	return 2 << 20
+}
+
 func (c *publicCoreTransport) request(ctx context.Context, method, path string, body any, scope bool, submissionToken string) (json.RawMessage, error) {
 	c.retryAfter = 0
+	limit := CoreResponseLimit(method, path)
 	if !c.compatible && scope {
 		client, err := newAPIClient(c.server, "", 15*time.Second, diagnosticResponseLimit, true)
 		if err != nil {
@@ -145,7 +166,7 @@ func (c *publicCoreTransport) request(ctx context.Context, method, path string, 
 		token = submissionToken
 	}
 	if token != "" {
-		if _, err := newAPIClient(c.server, token, 15*time.Second, 2<<20, true); err != nil {
+		if _, err := newAPIClient(c.server, token, 15*time.Second, limit, true); err != nil {
 			return nil, err
 		}
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -163,14 +184,14 @@ func (c *publicCoreTransport) request(ctx context.Context, method, path string, 
 			c.retryAfter = time.Duration(seconds) * time.Second
 		}
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, (2<<20)+1))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return nil, transportError(err, method != http.MethodGet)
 	}
-	if len(data) > 2<<20 {
+	if int64(len(data)) > limit {
 		return nil, internalError("response exceeds size limit")
 	}
-	if err := validateResponse(rawHTTPResponse{body: data, status: resp.StatusCode}, 2<<20, "request", method != http.MethodGet); err != nil {
+	if err := validateResponse(rawHTTPResponse{body: data, status: resp.StatusCode}, limit, "request", method != http.MethodGet); err != nil {
 		return nil, err
 	}
 	if len(data) == 0 {

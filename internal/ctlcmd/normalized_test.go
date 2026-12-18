@@ -30,10 +30,18 @@ func TestInjectServerPreservesCommandArguments(t *testing.T) {
 }
 
 func TestNormalizedCommandsUseAtomicEndpoints(t *testing.T) {
+	yaml := "apiVersion: guardrail.open/v1alpha1\nkind: GuardrailSpec\n# "
+	yaml += strings.Repeat("x", (1<<20)-len(yaml))
 	var calls []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls = append(calls, r.Method+" "+r.URL.EscapedPath())
 		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost || r.Method == http.MethodPut {
+			var input struct{ YAML string }
+			if err := json.NewDecoder(r.Body).Decode(&input); err != nil || input.YAML != yaml {
+				t.Errorf("%s: expected complete 1 MiB YAML, got %d bytes, err=%v", r.URL.Path, len(input.YAML), err)
+			}
+		}
 		switch r.URL.Path {
 		case "/api/v1alpha1/meta/capabilities":
 			w.Write([]byte(`{"apiVersions":["v1alpha1"],"cli":{"minimumVersion":"0.0.1","maximumVersionExclusive":"99.0.0"}}`))
@@ -42,6 +50,9 @@ func TestNormalizedCommandsUseAtomicEndpoints(t *testing.T) {
 			w.Write([]byte(`{"scene":{"key":"test"},"revision":{"id":"rev-1"}}`))
 		case "/api/v1alpha1/policies/policy-1/draft":
 			w.Write([]byte(`{"id":"draft-1"}`))
+		case "/api/v1alpha1/policies/policy-1/draft:publish":
+			w.WriteHeader(http.StatusCreated)
+			w.Write([]byte(`{"id":"rev-2"}`))
 		default:
 			t.Errorf("unexpected endpoint %s", r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -50,12 +61,13 @@ func TestNormalizedCommandsUseAtomicEndpoints(t *testing.T) {
 	}))
 	defer server.Close()
 	spec := filepath.Join(t.TempDir(), "spec.yaml")
-	if err := os.WriteFile(spec, []byte("apiVersion: guardrail/v1alpha1\nkind: GuardrailSpec\n"), 0600); err != nil {
+	if err := os.WriteFile(spec, []byte(yaml), 0600); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{
 		{"--server", server.URL, "-f", "json", "scene", "create", "--key", "test", "--name", "Test", "--spec", spec},
 		{"--server", server.URL, "-f", "json", "policy", "draft", "save", "policy-1", "--spec", spec},
+		{"--server", server.URL, "-f", "json", "policy", "draft", "publish", "policy-1", "--spec", spec},
 	} {
 		var out bytes.Buffer
 		if err := runNormalized(args, &out); err != nil {
@@ -65,8 +77,10 @@ func TestNormalizedCommandsUseAtomicEndpoints(t *testing.T) {
 			t.Fatalf("invalid JSON: %s", out.String())
 		}
 	}
-	if !strings.Contains(strings.Join(calls, "\n"), "POST /api/v1alpha1/scenes/test:initialize") || !strings.Contains(strings.Join(calls, "\n"), "PUT /api/v1alpha1/policies/policy-1/draft") {
-		t.Fatalf("calls=%v", calls)
+	for _, want := range []string{"POST /api/v1alpha1/scenes/test:initialize", "PUT /api/v1alpha1/policies/policy-1/draft", "POST /api/v1alpha1/policies/policy-1/draft:publish"} {
+		if !strings.Contains(strings.Join(calls, "\n"), want) {
+			t.Fatalf("missing %s in calls=%v", want, calls)
+		}
 	}
 }
 

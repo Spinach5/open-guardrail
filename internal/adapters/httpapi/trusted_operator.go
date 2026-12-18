@@ -31,7 +31,17 @@ func (s *server) trustedOperator(w http.ResponseWriter, r *http.Request) (string
 	}
 	if r.Body != nil && r.ContentLength != 0 && r.Method != http.MethodGet && r.Method != http.MethodHead {
 		var fields map[string]json.RawMessage
-		if !decodeJSON(w, r, &fields, 1<<20) {
+		// Workspace paths have already been normalized by the router. Use the
+		// same envelope limit as the handler only on routes carrying Spec YAML.
+		limit := int64(1 << 20)
+		switch r.Pattern {
+		case "POST /api/v1alpha1/scenes/{key}:initialize",
+			"PUT /api/v1alpha1/policies/{policyId}/draft",
+			"POST /api/v1alpha1/policies/{policyId}/draft:publish",
+			"POST /api/v1alpha1/policies/{policyId}/revisions":
+			limit = maxSpecRequestBytes
+		}
+		if !decodeJSON(w, r, &fields, limit) {
 			writeError(w, r, http.StatusBadRequest, "INVALID_ARGUMENT", "Invalid JSON request")
 			return "", false
 		}

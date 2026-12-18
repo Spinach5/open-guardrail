@@ -116,6 +116,44 @@ func TestTrustedOperatorSeparatesSpecMaintainers(t *testing.T) {
 	expect(call("PUT", aPath+"/draft", "100002", map[string]string{"yaml": sampleHTTPSpec}, nil), 403)
 }
 
+func TestTrustedOperatorSpecRequestSize(t *testing.T) {
+	store, err := storage.Open(context.Background(), config.Config{DataDir: t.TempDir(), Database: config.Database{Driver: "sqlite"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	handler := New(store, Options{TrustedOperatorNamespace: "example", Origin: "https://guardrail.example", ModelSpecs: spec.New(store.Specs())})
+	call := func(method, path string, body map[string]string, want int) []byte {
+		t.Helper()
+		data, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(method, "https://guardrail.example/api/v1alpha1/workspaces/default"+path, bytes.NewReader(data))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Guardrail-CSRF", "1")
+		req.Header.Set("X-Operator", "100001")
+		req.Header.Set("Idempotency-Key", strings.ReplaceAll(path, "/", "-")[1:])
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, req)
+		if out.Code != want {
+			t.Fatalf("%s %s: got %d, want %d", method, path, out.Code, want)
+		}
+		return out.Body.Bytes()
+	}
+	prefix := sampleHTTPSpec + "\n# 中文"
+	yaml := prefix + strings.Repeat("x", (1<<20)-len(prefix))
+	raw := call("POST", "/scenes/size:initialize", map[string]string{"name": "Size", "defaultPolicyName": "Default", "yaml": yaml}, 201)
+	var scene spec.InitializedScene
+	if err := json.Unmarshal(raw, &scene); err != nil || scene.Revision.YAML != yaml {
+		t.Fatal("initialization did not return the full Spec")
+	}
+	path := "/policies/" + scene.Policy.ID
+	call("PUT", path+"/draft", map[string]string{"yaml": yaml}, 200)
+	call("POST", path+"/draft:publish", map[string]string{"yaml": yaml}, 201)
+	call("POST", path+"/revisions", map[string]string{"yaml": yaml + "x"}, 422)
+}
+
 func TestTrustedOperatorUsesRawOperatorID(t *testing.T) {
 	ctx := context.Background()
 	store, err := storage.Open(ctx, config.Config{DataDir: t.TempDir(), Database: config.Database{Driver: "sqlite"}})

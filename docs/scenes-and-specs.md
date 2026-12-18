@@ -116,7 +116,7 @@ publication of that same Draft again.
 
 GuardrailSpec YAML uses `apiVersion: guardrail.open/v1alpha1` and
 `kind: GuardrailSpec`. The parser rejects duplicate keys, anchors, aliases, unknown
-fields and invalid constraints. The file limit is 65,535 bytes.
+fields and invalid constraints. The file limit is 1 MiB (1,048,576 UTF-8 bytes).
 `spec.validForSeconds` controls the final Decision's validity; the Scene's
 `runTtlSeconds` controls the Run deadline. See the
 [OpenAPI contract](../api/openapi/openapi.yaml) and

@@ -124,6 +124,19 @@ func TestSpecValidityDefaultAndExistingDurations(t *testing.T) {
 	}
 }
 
+func TestSpecYAMLByteLimit(t *testing.T) {
+	// Pad a comment so the file limit is independent of schema field lengths.
+	const limit = 1 << 20
+	prefix := validSpec + "# 中文"
+	raw := prefix + strings.Repeat("x", limit-len(prefix))
+	if _, _, err := Validate(raw); err != nil {
+		t.Fatalf("1 MiB Spec rejected: %v", err)
+	}
+	if _, _, err := Validate(raw + "x"); err == nil {
+		t.Fatal("accepted a Spec one UTF-8 byte over 1 MiB")
+	}
+}
+
 func TestSpecValidation(t *testing.T) {
 	cases := map[string]string{
 		"empty":                        "",
