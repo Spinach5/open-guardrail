@@ -4,7 +4,7 @@ The console, CLI and management API use direct access. Only assessment submissio
 
 A Run freezes its Scene, Policy Revision ID, Spec digest, Run TTL and the
 caller-defined JSON context in `changeSet`. See [core concepts](concepts.md) and
-[Getting started](getting-started.md) for a complete example.
+[the CLI walkthrough](run-walkthrough.md) for a complete example.
 
 ## Create and query a Run
 
@@ -12,7 +12,7 @@ caller-defined JSON context in `changeSet`. See [core concepts](concepts.md) and
 guardrail_credentials_dir=/absolute/path/to/private/guardrail-credentials
 ```
 
-New Run credentials stay in this directory. See Getting started for example
+New Run credentials stay in this directory. See the CLI walkthrough for example
 `change-set.json` and `submission.json` inputs.
 
 Resource bindings select the Policy/Revision at creation; entirely unbound resources

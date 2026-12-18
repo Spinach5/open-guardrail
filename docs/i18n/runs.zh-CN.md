@@ -2,7 +2,7 @@
 
 页面、CLI 和管理 API 均可直接使用，无需账号或登录；提交评估仍需绑定 Run 的提交凭据。详见[访问指南](access.zh-CN.md)。
 
-Run 冻结其 Scene、策略修订 ID、Spec 摘要、Run TTL，以及调用方通过 `changeSet` 提供的 JSON 上下文。完整示例见[核心概念](../concepts.md)和[快速开始](../getting-started.md)。
+Run 冻结其 Scene、策略修订 ID、Spec 摘要、Run TTL，以及调用方通过 `changeSet` 提供的 JSON 上下文。完整示例见[核心概念](../concepts.md)和[命令行教程](run-walkthrough.zh-CN.md)。
 
 ## 创建与查询 Run
 
@@ -10,7 +10,7 @@ Run 冻结其 Scene、策略修订 ID、Spec 摘要、Run TTL，以及调用方�
 guardrail_credentials_dir=/absolute/path/to/private/guardrail-credentials
 ```
 
-新 Run 凭据保存在这个目录。`change-set.json` 和 `submission.json` 示例见快速开始。
+新 Run 凭据保存在这个目录。`change-set.json` 和 `submission.json` 示例见命令行教程。
 
 创建时通过资源绑定选择 Policy / Revision；资源全部未绑定时使用 Scene 默认激活修订，操作与规则见[资源绑定](../../examples/resource-bindings/README.zh-CN.md)。HTTP 调用方可以通过 `policySelection.revisionId` 显式选择已发布修订或有效草稿。显式选择需要 Run scope 的修订选择权限；HTTP 管理接口将此权限授予配置的可信操作人，直接访问模式则授予本地操作人。当前 CLI 没有显式修订参数。
 
