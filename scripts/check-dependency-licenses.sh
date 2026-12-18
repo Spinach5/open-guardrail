@@ -36,7 +36,8 @@ if ! awk -F '|' '
 fi
 
 : > "$temporary/raw"
-for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+platforms=$("${PYTHON:-python3}" "$script_root/scripts/native_release.py")
+for target in $platforms; do
   target_os=${target%/*}
   target_arch=${target#*/}
   CGO_ENABLED=0 GOOS="$target_os" GOARCH="$target_arch" \

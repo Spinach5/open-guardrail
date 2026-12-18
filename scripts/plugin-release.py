@@ -9,8 +9,9 @@ import shutil
 import subprocess
 import tempfile
 
+from native_release import TARGETS, archive_name
+
 ROOT = Path(__file__).resolve().parent.parent
-TARGETS = ('linux-amd64', 'linux-arm64', 'darwin-amd64', 'darwin-arm64')
 
 
 def shared_plugin(directory, version, commit, source):
@@ -90,7 +91,7 @@ def assemble(version, output, platform=None, plugin_assets=None, plugin_only=Fal
                 raise ValueError('npm pack reported an invalid archive filename')
         assets = {}
         for target in targets:
-            name = 'open-guardrail-' + version + '-' + target + '.tar.gz'
+            name = archive_name(version, target)
             if not (ROOT / 'dist' / name).is_file():
                 raise ValueError('missing release asset: ' + name)
             shutil.copy2(ROOT / 'dist' / name, bundle / name)

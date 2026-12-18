@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { nativePlatforms, downloadForPlatform } from '../src/downloads.mjs';
 
 test('platform identifiers resolve only to the matching published native archive', () => {
-  assert.equal(nativePlatforms.length,4);
+  assert.deepEqual(nativePlatforms.map(p => p.label), [
+    'macOS · Apple Silicon', 'macOS · Intel', 'Linux · amd64', 'Linux · arm64',
+  ]);
   for (const {key,url} of nativePlatforms) {
     assert.equal(downloadForPlatform(key),url);
     assert.equal(new URL(url).origin,'https://github.com');

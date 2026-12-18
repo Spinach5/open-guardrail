@@ -187,8 +187,10 @@ python3 scripts/plugin-release.py --version 0.1.0-alpha.1 --output-dir native-pa
 The second command produces one native pair without running `node pack.mjs` or
 `npm pack`; authenticate downloaded shared assets first as the workflow does.
 `PACKAGE_PLATFORMS=linux/amd64 make public-release VERSION=0.1.0-alpha.1` selects
-one native archive without a plugin. Omitting that setting preserves all four
-platforms for local packaging.
+one native archive, including the Hook, Pack and MCP executables. Omit
+`PACKAGE_PLATFORMS` to build every target in the [platform list](../scripts/native-platforms.json).
+Keep the native runners and independent smoke checks aligned when changing
+this list. The website lists the assets of its pinned release.
 
 The final job verifies provenance for all six user assets, checks the five archive
 hashes and unchanged tag, then creates a new draft from an explicit six-file list.

@@ -11,7 +11,7 @@ import shutil
 import tarfile
 import tempfile
 
-TARGETS = ('linux-amd64', 'linux-arm64', 'darwin-amd64', 'darwin-arm64')
+from native_release import TARGETS, archive_name
 
 
 def plugin_bundle_name(version):
@@ -94,7 +94,7 @@ def assemble(source, output, version, commit):
         if manifest['version'] != version or manifest['commit'] != commit:
             raise ValueError('mixed release version or commit: ' + target)
         entry = manifest['assets'][target]
-        name = 'open-guardrail-' + version + '-' + target + '.tar.gz'
+        name = archive_name(version, target)
         checked = archive_files(directory, entry, name, 'github.com/alibaba/open-guardrail')
         files[name] = checked[name]
         sidecar = regular(directory, name + '.sha256')

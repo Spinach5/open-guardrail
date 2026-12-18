@@ -10,6 +10,12 @@ import { docs } from './src/docs.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.dirname(root);
+const targets = JSON.parse(await readFile(path.join(repo, 'scripts/native-platforms.json'), 'utf8'));
+const published = nativePlatforms.map(platform => platform.key);
+if (!targets.length || targets.length !== published.length ||
+    targets.some(key => !published.includes(key))) {
+  throw new Error(`Native release targets differ: expected ${targets}, published ${published}`);
+}
 const dist = path.join(root, 'dist');
 const base = `/${(process.env.SITE_BASE_PATH || '').replace(/^\/+|\/+$/g, '')}/`.replace('//', '/');
 const origin = process.env.SITE_ORIGIN?.replace(/\/$/, '');

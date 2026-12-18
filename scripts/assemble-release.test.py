@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import tarfile
 import tempfile
 import unittest
@@ -15,6 +16,23 @@ spec.loader.exec_module(release)
 smoke_spec = importlib.util.spec_from_file_location('smoke_plugin_release', Path(__file__).with_name('smoke-plugin-release.py'))
 smoke = importlib.util.module_from_spec(smoke_spec)
 smoke_spec.loader.exec_module(smoke)
+
+
+class PlatformTests(unittest.TestCase):
+    def test_packaging_matches_independent_smoke_targets(self):
+        self.assertCountEqual(release.TARGETS, smoke.TARGETS)
+
+    def test_release_workflow_covers_the_packaging_targets(self):
+        workflow = Path(__file__).resolve().parents[1] / '.github/workflows/release.yaml'
+        source = workflow.read_text()
+        matrix = re.findall(r'\btarget:\s*([a-z0-9]+-[a-z0-9]+)\s*}', source)
+        self.assertCountEqual(release.TARGETS, matrix)
+        # The independent provenance and draft checks must cover the same files.
+        loops = re.findall(r'for target in (.+?)(?:; do|\}\s*$)', source, re.MULTILINE)
+        self.assertEqual(len(loops), 4)
+        for loop in loops:
+            with self.subTest(loop=loop):
+                self.assertCountEqual(release.TARGETS, re.findall(r'[a-z0-9]+-[a-z0-9]+', loop))
 
 
 class AssemblyTests(unittest.TestCase):

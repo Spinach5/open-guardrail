@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { copy } from '../src/copy.mjs';
 import { release } from '../src/release.mjs';
@@ -15,7 +16,8 @@ test('release downloads cover all supported platforms and one matching plugin bu
   assert.equal(new Set(release.assets.map(a=>a.name)).size,6);
   const version=release.tag.replace(/^v/,'');
   assert.equal(new URL(release.url).pathname,`/alibaba/open-guardrail/releases/tag/${release.tag}`);
-  const expected=['darwin-amd64','darwin-arm64','linux-amd64','linux-arm64'].map(platform=>`open-guardrail-${version}-${platform}.tar.gz`);
+  const targets = JSON.parse(readFileSync(new URL('../../scripts/native-platforms.json', import.meta.url), 'utf8'));
+  const expected=targets.map(platform=>`open-guardrail-${version}-${platform}.tar.gz`);
   expected.push(`openguardrail-agent-plugins-preview-${version}-install.tar.gz`,'SHA256SUMS');
   assert.deepEqual(release.assets.map(a=>a.name).sort(),expected.sort());
   for (const asset of release.assets) assert.equal(asset.url,`https://github.com/alibaba/open-guardrail/releases/download/${release.tag}/${asset.name}`);

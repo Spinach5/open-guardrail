@@ -18,13 +18,8 @@ case "$package_kind" in
   preview) ;;
   *) echo "Invalid PACKAGE_KIND" >&2; exit 1 ;;
 esac
-platforms=${PACKAGE_PLATFORMS:-linux/amd64 linux/arm64 darwin/amd64 darwin/arm64}
-for platform in $platforms; do
-  case "$platform" in
-    linux/amd64|linux/arm64|darwin/amd64|darwin/arm64) ;;
-    *) echo "Unsupported package platform: $platform" >&2; exit 1 ;;
-  esac
-done
+# Split only the requested GOOS/GOARCH words. Globbing is disabled above.
+packages=$("$python_command" "$script_root/scripts/native_release.py" "$version" ${PACKAGE_PLATFORMS:-})
 public_flag=
 if test "$package_kind" = public; then
   if test -n "${REFERENCE_RULES_FILE:-}"; then
@@ -40,10 +35,11 @@ mkdir -p dist
 staging=$(mktemp -d)
 trap 'rm -rf "$staging"' EXIT
 trap 'exit 1' HUP INT TERM
-for platform in $platforms; do
+for package in $packages; do
+  platform=${package%:*}
   target_os=${platform%/*}
   target_arch=${platform#*/}
-  name="open-guardrail-${version}-${target_os}-${target_arch}"
+  name=${package#*:}
   target="$staging/$name"
   mkdir -p "$target"
   for binary in open-guardrail guardrailctl guardrailctl-hook guardrailctl-pack guardrailctl-mcp; do
