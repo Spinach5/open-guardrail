@@ -102,7 +102,7 @@ func TestUninstallMissingConfigRemovesOnlySetupRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, client := range []string{"claude-code", "codex"} {
+	for _, client := range []string{"claude-code", "codex", "cline"} {
 		config, err := configPath(repo, "project", client)
 		if err != nil {
 			t.Fatal(err)

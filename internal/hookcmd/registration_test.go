@@ -295,3 +295,46 @@ func TestPrepareCommandSQLite(t *testing.T) {
 		t.Fatal("executed command")
 	}
 }
+
+func TestClineChecksEveryCommandAgainstProjectRules(t *testing.T) {
+	for _, agent := range []string{"cline", "all"} {
+		t.Run(agent, func(t *testing.T) {
+			checkClineProjectRules(t, agent)
+		})
+	}
+}
+
+func checkClineProjectRules(t *testing.T, agent string) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	root := t.TempDir()
+	t.Setenv("PATH", root)
+	if err := os.WriteFile(filepath.Join(root, "guardrailctl-hook"), []byte("#!/bin/sh\nexit 1\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	server := testService(t)
+	var out, diagnostic bytes.Buffer
+	args := []string{"--agent", agent, "--repo", root, "--server", server}
+	add := []string{"add", "--command", "artifact promote", "--spec", "../../examples/policies/artifact-check.yaml"}
+	code := hookcmd.Main(append(add, args...), nil, &out, &diagnostic)
+	if code != 0 || (agent == "cline" && strings.Contains(diagnostic.String(), "Codex")) {
+		t.Fatalf("add: code %d, %s", code, diagnostic.String())
+	}
+	for _, tc := range []struct {
+		commands string
+		want     int
+	}{
+		{`["git status","artifact list"]`, 0},
+		{`["git status","artifact promote"]`, 2},
+		{`[{"command":"artifact","args":["promote"]}]`, 2},
+	} {
+		out.Reset()
+		diagnostic.Reset()
+		event := `{"hookName":"tool_call","tool_call":{"name":"run_commands","input":{"commands":` + tc.commands + `}}}`
+		check := []string{"check", "--client", "cline"}
+		code := hookcmd.Main(append(check, args...), strings.NewReader(event), &out, &diagnostic)
+		if code != tc.want || (code != 0 && !strings.Contains(diagnostic.String(), "command rule artifact-check")) {
+			t.Fatalf("%s: code %d, %s", tc.commands, code, diagnostic.String())
+		}
+	}
+}

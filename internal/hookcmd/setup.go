@@ -39,13 +39,15 @@ func configPath(repo, scope, client string) (string, error) {
 	switch client {
 	case "claude-code":
 		return filepath.Join(root, ".claude", "settings.json"), nil
+	case "cline":
+		return filepath.Join(root, ".cline", "hooks", "PreToolUse.sh"), nil
 	case "codex":
 		if scope == "user" && os.Getenv("CODEX_HOME") != "" {
 			return filepath.Join(os.Getenv("CODEX_HOME"), "hooks.json"), nil
 		}
 		return filepath.Join(root, ".codex", "hooks.json"), nil
 	default:
-		return "", errors.New("agent must be claude-code, codex or all")
+		return "", errors.New("agent must be claude-code, codex, cline or all")
 	}
 }
 
@@ -214,6 +216,12 @@ func Setup(repo, scope, client string, dryRun bool) ([]SetupRecord, error) {
 		}
 	}
 	command := handlerCommand(executable, fallback, client, config)
+	if client == "cline" {
+		script := clineScript(command)
+		record := SetupRecord{Client: client, Scope: scope, Repo: repo, Config: config,
+			Command: command, ConfigDigest: localdaemon.Digest(script)}
+		return []SetupRecord{record}, manageClineFile(home, record, script, dryRun)
+	}
 	handler := map[string]any{"type": "command", "command": command, "timeout": 15}
 	if client == "claude-code" {
 		handler["onFailure"] = "block"
@@ -293,6 +301,9 @@ func Uninstall(repo, scope, client string, dryRun bool) error {
 	if err != nil {
 		return err
 	}
+	if client == "cline" {
+		return manageClineFile(home, SetupRecord{Client: client, Config: config}, nil, dryRun)
+	}
 	var record SetupRecord
 	if err := localdaemon.ReadJSON(setupRecordPath(home, config), &record); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -339,6 +350,9 @@ func currentSetup(home, config, client string) (SetupRecord, error) {
 	var record SetupRecord
 	if err := localdaemon.ReadJSON(setupRecordPath(home, config), &record); err != nil {
 		return record, err
+	}
+	if client == "cline" {
+		return record, verifyClineFile(config, record)
 	}
 	value, _, err := readConfig(config)
 	if err != nil {

@@ -3,7 +3,8 @@
 ScenarioPacks add independently evaluated tool gates without expanding the core
 CLI command tree. The local Phase 1 integration supports macOS and Linux, one
 loopback SQLite service, and direct single-branch Git pushes through Claude Code
-or Codex CLI Hooks.
+or Codex CLI Hooks. See [Cline CLI command hooks](cline-cli.md) for the
+separate direct-command integration.
 
 [简体中文](i18n/scenario-packs.zh-CN.md)
 

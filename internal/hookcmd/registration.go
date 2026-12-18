@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-
+	"slices"
 	"strings"
 
 	"github.com/alibaba/open-guardrail/internal/domain/spec"
@@ -67,8 +67,9 @@ func readRegistry(path string) (commandRegistry, error) {
 	if reg.Version != 1 || reg.Rules == nil {
 		return reg, errors.New("invalid command registry")
 	}
+	validAgents := []string{"all", "claude-code", "codex", "cline"}
 	for _, r := range reg.Rules {
-		if !spec.ValidName(r.Name) || !pack.ValidPrefix(r.Prefix) || (r.Agent != "all" && r.Agent != "codex" && r.Agent != "claude-code") {
+		if !spec.ValidName(r.Name) || !pack.ValidPrefix(r.Prefix) || !slices.Contains(validAgents, r.Agent) {
 			return reg, errors.New("invalid command registration")
 		}
 	}
@@ -198,7 +199,7 @@ func addCommandRules(root *cobra.Command, o *options, emit func(any) error) {
 		if err != nil {
 			return err
 		}
-		if o.agent != "claude-code" {
+		if o.agent == "codex" || o.agent == "all" {
 			fmt.Fprintln(cmd.ErrOrStderr(), "Codex: review and trust the current Hook in /hooks.")
 		}
 		return emit(map[string]any{"rule": rule, "hostState": "pending_host_verification", "mode": "admission"})

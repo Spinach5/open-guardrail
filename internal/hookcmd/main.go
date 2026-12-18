@@ -63,7 +63,7 @@ func NewCommand(in io.Reader, out, diagnostic io.Writer) *cobra.Command {
 	root.SetErr(diagnostic)
 	root.PersistentFlags().StringVar(&o.repo, "repo", ".", "project directory")
 	root.PersistentFlags().StringVar(&o.scope, "scope", "project", "project or user")
-	root.PersistentFlags().StringVar(&o.agent, "agent", "all", "claude-code, codex or all")
+	root.PersistentFlags().StringVar(&o.agent, "agent", "all", "claude-code, codex, cline (opt-in), or all (Claude Code and Codex)")
 	root.PersistentFlags().StringVar(&o.server, "server", "", "explicit loopback service origin")
 	root.PersistentFlags().StringVar(&o.format, "format", o.format, "table, plain or json")
 	root.PersistentFlags().StringVar(&o.command, "command", "", "exact proposed shell command; eval otherwise uses the last blocked action")
@@ -81,17 +81,23 @@ func NewCommand(in io.Reader, out, diagnostic io.Writer) *cobra.Command {
 		return ctlcmd.RenderOutput(data, o.format, false, out)
 	}
 	check := &cobra.Command{Use: "check", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		if o.client == "cline" && o.command == "" {
+			commands, err := clineCommands(in)
+			if err != nil {
+				return err
+			}
+			for _, command := range commands {
+				if err := checkEvent(cmd.Context(), o, command, o.repo, "Bash", true); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
 		command, cwd, tool, event, err := readAction(o, in)
 		if err != nil {
 			return err
 		}
-		if nonce := probeNonce(command); event && nonce != "" {
-			if err := recordProbeBlock(o, nonce); err != nil {
-				return err
-			}
-			return errors.New("OpenGuardrail host probe blocked before execution")
-		}
-		return checkAction(cmd.Context(), o, command, cwd, tool)
+		return checkEvent(cmd.Context(), o, command, cwd, tool, event)
 	}}
 	root.AddCommand(check)
 	addCommandRules(root, o, emit)
@@ -303,6 +309,16 @@ func enabledHooks(store *pack.Store, client, tool string) ([]*pack.Pack, error) 
 		values = append(values, p)
 	}
 	return values, nil
+}
+
+func checkEvent(ctx context.Context, o *options, command, cwd, tool string, event bool) error {
+	if nonce := probeNonce(command); event && nonce != "" {
+		if err := recordProbeBlock(o, nonce); err != nil {
+			return err
+		}
+		return errors.New("OpenGuardrail host probe blocked before execution")
+	}
+	return checkAction(ctx, o, command, cwd, tool)
 }
 
 func checkAction(ctx context.Context, o *options, command, cwd, tool string) error {
