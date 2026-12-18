@@ -28,7 +28,7 @@ func workspacePattern(pattern string) string {
 
 func isWorkspaceScopedResource(prefix, rest string) bool {
 	if prefix == "/runtime/v1alpha1/" {
-		return rest == "runs" || strings.HasPrefix(rest, "runs/")
+		return rest == "actions:check" || rest == "runs" || strings.HasPrefix(rest, "runs/")
 	}
 	return rest == "scenes" || strings.HasPrefix(rest, "scenes/") ||
 		strings.HasPrefix(rest, "policies/") ||

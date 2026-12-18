@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/alibaba/open-guardrail/extension/resource"
@@ -47,23 +48,28 @@ type CreateInput struct {
 	IdempotencyKey string
 }
 
+// ActionKeyPrefix is reserved for keys derived by the server.
+const ActionKeyPrefix = "action-check/"
+
 func (s *Service) Create(ctx context.Context, scope Scope, input CreateInput) (PolicyRun, bool, string, error) {
+	if strings.HasPrefix(strings.ToLower(input.IdempotencyKey), ActionKeyPrefix) {
+		return PolicyRun{}, false, "", ErrInvalid
+	}
+	return s.create(ctx, scope, input, false)
+}
+
+func (s *Service) create(ctx context.Context, scope Scope, input CreateInput, actionCheck bool) (PolicyRun, bool, string, error) {
 	if input.RevisionID != nil && !scope.CanSelectRevision {
 		return PolicyRun{}, false, "", ErrUnauthorized
 	}
-	canonical, _, err := rundomain.Canonicalize(input.ChangeSet)
+	canonical, digest, err := rundomain.Canonicalize(input.ChangeSet)
 	if err != nil {
 		return PolicyRun{}, false, "", ErrInvalid
 	}
-	revisionID, mode := "", "default"
+	revisionID := ""
 	if input.RevisionID != nil {
-		revisionID, mode = *input.RevisionID, "revision"
+		revisionID = *input.RevisionID
 	}
-	requestIdentity := input.SceneKey + "\n" + string(canonical) + "\n" + mode + "\n" + revisionID
-	if input.BusinessID != "" {
-		requestIdentity += "\nbusinessId:" + input.BusinessID
-	}
-	requestDigest := hashString(requestIdentity)
 	groups := [][]resource.Reference{}
 	if len(input.Resources) > 0 {
 		if input.RevisionID != nil {
@@ -76,12 +82,11 @@ func (s *Service) Create(ctx context.Context, scope Scope, input CreateInput) (P
 			}
 			return cmp.Compare(a.ID, b.ID)
 		})
+		input.Resources = refs
 		groups = append(groups, refs)
 		if !(resource.Resolution{Groups: groups}).Valid() {
 			return PolicyRun{}, false, "", ErrInvalid
 		}
-		encoded, _ := json.Marshal(refs)
-		requestDigest = hashString(requestDigest + "\n" + string(encoded))
 	}
 	if !resource.ValidRunReferences(input.References) {
 		return PolicyRun{}, false, "", ErrInvalid
@@ -93,40 +98,45 @@ func (s *Service) Create(ctx context.Context, scope Scope, input CreateInput) (P
 		}
 		return cmp.Compare(a.ID, b.ID)
 	})
-	if len(refs) > 0 {
-		encoded, _ := json.Marshal(refs)
-		requestDigest = hashString(requestDigest + "\nreferences:" + string(encoded))
+	var requestDigest string
+	if !actionCheck {
+		requestDigest = createRequestDigest(input, canonical, refs)
+		// Exact retries skip the mutable business state lookup.
+		if s.scenePlugins != nil {
+			existing, err := s.repository.ReplayPolicyRun(ctx, scope, input.IdempotencyKey, requestDigest, s.now().Unix())
+			if err == nil {
+				return existing, false, "", nil
+			}
+			if !errors.Is(err, ErrNotFound) {
+				return PolicyRun{}, false, "", err
+			}
+		}
 	}
 	var plugins ScenePlugins
 	if s.scenePlugins != nil {
-		// Exact retries never re-query mutable external business state.
-		existing, err := s.repository.ReplayPolicyRun(ctx, scope, input.IdempotencyKey, requestDigest, s.now().Unix())
-		if err == nil {
-			return existing, false, "", nil
-		}
-		if !errors.Is(err, ErrNotFound) {
-			return PolicyRun{}, false, "", err
-		}
 		plugins, err = s.scenePlugins(ctx, scope, input.SceneKey)
 		if err != nil {
 			return PolicyRun{}, false, "", err
 		}
 	}
 	if plugins.Enricher != nil {
-		enriched, err := plugins.Enricher.EnrichChangeSet(ctx, resource.ChangeSetRequest{SceneKey: input.SceneKey, ChangeSet: canonical})
+		request := resource.ChangeSetRequest{SceneKey: input.SceneKey, ChangeSet: canonical}
+		if actionCheck {
+			request.BusinessID, request.Resources = input.BusinessID, input.Resources
+		}
+		enriched, err := plugins.Enricher.EnrichChangeSet(ctx, request)
 		if errors.Is(err, resource.ErrInvalid) {
 			return PolicyRun{}, false, "", ErrInvalid
 		}
 		if err != nil {
 			return PolicyRun{}, false, "", resource.ErrUnavailable
 		}
-		canonical, _, err = rundomain.Canonicalize(enriched)
+		canonical, digest, err = rundomain.Canonicalize(enriched)
 		if err != nil {
 			return PolicyRun{}, false, "", resource.ErrUnavailable
 		}
 	}
-	_, digest, _ := rundomain.Canonicalize(canonical)
-	if plugins.Resolver != nil && input.RevisionID == nil && len(input.Resources) == 0 {
+	if plugins.Resolver != nil && (actionCheck || (input.RevisionID == nil && len(input.Resources) == 0)) {
 		resolved, err := plugins.Resolver.ResolveResources(ctx, resource.ResolveRequest{
 			SceneKey: input.SceneKey, ChangeSet: canonical,
 		})
@@ -140,7 +150,8 @@ func (s *Service) Create(ctx context.Context, scope Scope, input CreateInput) (P
 	}
 	token := s.newToken()
 	run, created, err := s.repository.CreatePolicyRun(ctx, scope, PolicyRunCreateInput{
-		SceneKey: input.SceneKey, BusinessID: input.BusinessID, PolicyRevisionID: revisionID, CanSelectRevision: scope.CanSelectRevision,
+		ActionCheck: actionCheck,
+		SceneKey:    input.SceneKey, BusinessID: input.BusinessID, PolicyRevisionID: revisionID, CanSelectRevision: scope.CanSelectRevision,
 		ResourceGroups: groups, ChangeSetJSON: string(canonical), ChangeSetDigest: digest,
 		References:     refs,
 		IdempotencyKey: input.IdempotencyKey, RequestDigest: requestDigest,
@@ -151,6 +162,28 @@ func (s *Service) Create(ctx context.Context, scope Scope, input CreateInput) (P
 	}
 	return run, true, token, nil
 }
+
+func createRequestDigest(input CreateInput, canonical []byte, refs []resource.RunReference) string {
+	revisionID, mode := "", "default"
+	if input.RevisionID != nil {
+		revisionID, mode = *input.RevisionID, "revision"
+	}
+	requestIdentity := input.SceneKey + "\n" + string(canonical) + "\n" + mode + "\n" + revisionID
+	if input.BusinessID != "" {
+		requestIdentity += "\nbusinessId:" + input.BusinessID
+	}
+	requestDigest := hashString(requestIdentity)
+	if len(input.Resources) > 0 {
+		encoded, _ := json.Marshal(input.Resources)
+		requestDigest = hashString(requestDigest + "\n" + string(encoded))
+	}
+	if len(refs) > 0 {
+		encoded, _ := json.Marshal(refs)
+		requestDigest = hashString(requestDigest + "\nreferences:" + string(encoded))
+	}
+	return requestDigest
+}
+
 func (s *Service) Submit(ctx context.Context, scope Scope, id, key string, snapshot rundomain.SubmissionSnapshot) (SnapshotSubmission, bool, error) {
 	return s.repository.SubmitSnapshot(ctx, scope, id, SnapshotSubmitInput{IdempotencyKey: key, Snapshot: snapshot, Now: s.nowUnix})
 }

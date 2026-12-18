@@ -6,6 +6,8 @@ import "errors"
 var (
 	ErrBindingConflict     = errors.New("business resources have incomplete or conflicting Policy bindings")
 	ErrInvalid             = errors.New("invalid Run request")
+	ErrActionNotEnabled    = errors.New("action is not enabled")
+	ErrSceneNotFound       = errors.New("Scene not found")
 	ErrNotFound            = errors.New("Run or Scene not found")
 	ErrSpecNotPublished    = errors.New("Scene has no active Policy Revision")
 	ErrSpecInvalid         = errors.New("selected draft Spec is invalid")

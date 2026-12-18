@@ -12,6 +12,8 @@ type ChangeSetEnricher interface {
 }
 
 type ChangeSetRequest struct {
-	SceneKey  string          `json:"sceneKey"`
-	ChangeSet json.RawMessage `json:"changeSet"`
+	SceneKey   string          `json:"sceneKey"`
+	BusinessID string          `json:"businessId,omitempty"`
+	Resources  []Reference     `json:"resources,omitempty"`
+	ChangeSet  json.RawMessage `json:"changeSet"`
 }

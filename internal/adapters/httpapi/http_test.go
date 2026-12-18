@@ -27,8 +27,8 @@ func TestCapabilitiesMatchRegisteredFeatures(t *testing.T) {
 		{"diagnostics", Options{}, ""},
 
 		{"specs", Options{ModelSpecs: spec.New(&storage.Specs{})}, "scene-policy-management,immutable-policy-revisions,resource-policy-bindings"},
-		{"runs", Options{ModelRuns: runapp.New(&storage.Runs{})}, "policy-revision-runs,explicit-revision-run-scope,multi-submission-decision,run-expiry-decision-validity,run-scoped-submission-token,run-diagnostic-report"},
-		{"all", Options{ModelSpecs: spec.New(&storage.Specs{}), ModelRuns: runapp.New(&storage.Runs{})}, "scene-policy-management,immutable-policy-revisions,resource-policy-bindings,policy-revision-runs,explicit-revision-run-scope,multi-submission-decision,run-expiry-decision-validity,run-scoped-submission-token,run-diagnostic-report"},
+		{"runs", Options{ModelRuns: runapp.New(&storage.Runs{})}, "policy-revision-runs,explicit-revision-run-scope,multi-submission-decision,run-expiry-decision-validity,run-scoped-submission-token,run-diagnostic-report,action-checks"},
+		{"all", Options{ModelSpecs: spec.New(&storage.Specs{}), ModelRuns: runapp.New(&storage.Runs{})}, "scene-policy-management,immutable-policy-revisions,resource-policy-bindings,policy-revision-runs,explicit-revision-run-scope,multi-submission-decision,run-expiry-decision-validity,run-scoped-submission-token,run-diagnostic-report,action-checks"},
 		{"audit", Options{Audits: audit.New(&storage.AuditEvents{})}, "project-audit-query"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

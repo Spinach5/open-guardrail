@@ -74,6 +74,7 @@ func (r PolicyRun) Summary() PolicyRunSummary {
 }
 
 type PolicyRunCreateInput struct {
+	ActionCheck         bool // Derive the idempotency key from the policy selected under the Scene lock.
 	References          []resource.RunReference
 	ResourceGroups      [][]resource.Reference
 	Resources           []resource.Reference

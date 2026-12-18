@@ -474,6 +474,8 @@ func (s *server) modelRunError(w http.ResponseWriter, r *http.Request, err error
 	switch {
 	case errors.Is(err, runapp.ErrUnauthorized):
 		writeError(w, r, http.StatusForbidden, "PERMISSION_DENIED", "Operation not authorized")
+	case errors.Is(err, runapp.ErrSceneNotFound):
+		writeError(w, r, http.StatusNotFound, "NOT_FOUND", "Scene not found")
 	case errors.Is(err, runapp.ErrNotFound):
 		writeError(w, r, http.StatusNotFound, "NOT_FOUND", "Run not found")
 	case errors.Is(err, runapp.ErrSpecNotPublished):

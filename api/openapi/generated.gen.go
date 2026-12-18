@@ -23,6 +23,30 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for ActionCheckOutcome.
+const (
+	ActionCheckAllow        ActionCheckOutcome = "ALLOW"
+	ActionCheckDeny         ActionCheckOutcome = "DENY"
+	ActionCheckNeedEvidence ActionCheckOutcome = "NEED_EVIDENCE"
+	ActionCheckNotEnabled   ActionCheckOutcome = "NOT_ENABLED"
+)
+
+// Valid indicates whether the value is a known member of the ActionCheckOutcome enum.
+func (e ActionCheckOutcome) Valid() bool {
+	switch e {
+	case ActionCheckAllow:
+		return true
+	case ActionCheckDeny:
+		return true
+	case ActionCheckNeedEvidence:
+		return true
+	case ActionCheckNotEnabled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Decision.
 const (
 	ALLOW Decision = "ALLOW"
@@ -524,6 +548,21 @@ func (e InitializeSceneParamsXGuardrailCSRF) Valid() bool {
 	}
 }
 
+// Defines values for CheckActionParamsXGuardrailCSRF.
+const (
+	CheckActionParamsXGuardrailCSRFN1 CheckActionParamsXGuardrailCSRF = "1"
+)
+
+// Valid indicates whether the value is a known member of the CheckActionParamsXGuardrailCSRF enum.
+func (e CheckActionParamsXGuardrailCSRF) Valid() bool {
+	switch e {
+	case CheckActionParamsXGuardrailCSRFN1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreatePolicyRunParamsXGuardrailCSRF.
 const (
 	CreatePolicyRunParamsXGuardrailCSRFN1 CreatePolicyRunParamsXGuardrailCSRF = "1"
@@ -537,6 +576,25 @@ func (e CreatePolicyRunParamsXGuardrailCSRF) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// ActionCheckOutcome defines model for ActionCheckOutcome.
+type ActionCheckOutcome string
+
+// ActionCheckResponse defines model for ActionCheckResponse.
+type ActionCheckResponse struct {
+	FinalSubmission *StoredSubmission  `json:"finalSubmission,omitempty"`
+	Outcome         ActionCheckOutcome `json:"outcome"`
+	PolicyRevision  *PolicyRevision    `json:"policyRevision,omitempty"`
+
+	// Reasons Optional diagnostic reasons for the check outcome.
+	Reasons              *[]string                `json:"reasons,omitempty"`
+	Replayed             bool                     `json:"replayed"`
+	Run                  *PolicyRun               `json:"run,omitempty"`
+	SubmissionCredential *RunSubmissionCredential `json:"submissionCredential,omitempty"`
+
+	// SubmissionUrl Same-origin scoped runtime path. Present for NEED_EVIDENCE; resolve using the trusted service configuration.
+	SubmissionUrl *string `json:"submissionUrl,omitempty"`
 }
 
 // ActivatePolicyRevisionRequest defines model for ActivatePolicyRevisionRequest.
@@ -594,6 +652,15 @@ type Capabilities struct {
 
 	// Storage Non-sensitive operating envelope of the active storage adapter
 	Storage StorageCapability `json:"storage"`
+}
+
+// CheckActionRequest defines model for CheckActionRequest.
+type CheckActionRequest struct {
+	BusinessId string               `json:"businessId"`
+	ChangeSet  *json.RawMessage     `json:"changeSet,omitempty"`
+	References *[]RunReference      `json:"references,omitempty"`
+	Resources  *[]ResourceReference `json:"resources,omitempty"`
+	SceneKey   SceneKey             `json:"sceneKey"`
 }
 
 // CreatePolicyRequest defines model for CreatePolicyRequest.
@@ -1325,6 +1392,15 @@ type InitializeSceneParams struct {
 // InitializeSceneParamsXGuardrailCSRF defines parameters for InitializeScene.
 type InitializeSceneParamsXGuardrailCSRF string
 
+// CheckActionParams defines parameters for CheckAction.
+type CheckActionParams struct {
+	// XGuardrailCSRF Required for all management mutations. Browser requests must also pass exact Origin/Host and Sec-Fetch-Site checks. No cross-origin CORS is enabled.
+	XGuardrailCSRF CheckActionParamsXGuardrailCSRF `json:"X-Guardrail-CSRF"`
+}
+
+// CheckActionParamsXGuardrailCSRF defines parameters for CheckAction.
+type CheckActionParamsXGuardrailCSRF string
+
 // ListPolicyRunsParams defines parameters for ListPolicyRuns.
 type ListPolicyRunsParams struct {
 	// Status Optional effective Run status. Overdue OPEN Runs match EXPIRED rather than OPEN.
@@ -1407,6 +1483,9 @@ type CreatePolicyJSONRequestBody = CreatePolicyRequest
 
 // InitializeSceneJSONRequestBody defines body for InitializeScene for application/json ContentType.
 type InitializeSceneJSONRequestBody = InitializeSceneRequest
+
+// CheckActionJSONRequestBody defines body for CheckAction for application/json ContentType.
+type CheckActionJSONRequestBody = CheckActionRequest
 
 // CreatePolicyRunJSONRequestBody defines body for CreatePolicyRun for application/json ContentType.
 type CreatePolicyRunJSONRequestBody = CreatePolicyRunRequest
@@ -1711,6 +1790,18 @@ type ClientInterface interface {
 
 	// GetReadiness performs a GET /readyz (the `GetReadiness` operationId) request.
 	GetReadiness(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckActionWithBody performs a POST /runtime/v1alpha1/actions:check (the `CheckAction` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Check an action using the authenticated caller identity and current enriched ChangeSet. A matching Policy binding enables its resource; otherwise the Scene default Policy enables unbound resources. With neither a binding nor a default Policy, return NOT_ENABLED without creating a Run. Reuse an unexpired matching Run or create a new assessment generation. The selected Policy and explicit Revision pin are part of the assessment key. Changing either selects a separate assessment. An unpinned active Revision update preserves the frozen Revision of an unexpired Run. This is a fresh observation on every call, not an Idempotency-Key replay. NOT_ENABLED does not grant business authorization. NEED_EVIDENCE returns the frozen Revision, ChangeSet and scoped submission URL. A submission credential is returned only when this call creates the Run; reuse requires the securely saved credential or explicit recovery. No Override semantics are implemented.
+	CheckActionWithBody(ctx context.Context, params *CheckActionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckAction performs a POST /runtime/v1alpha1/actions:check (the `CheckAction` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Check an action using the authenticated caller identity and current enriched ChangeSet. A matching Policy binding enables its resource; otherwise the Scene default Policy enables unbound resources. With neither a binding nor a default Policy, return NOT_ENABLED without creating a Run. Reuse an unexpired matching Run or create a new assessment generation. The selected Policy and explicit Revision pin are part of the assessment key. Changing either selects a separate assessment. An unpinned active Revision update preserves the frozen Revision of an unexpired Run. This is a fresh observation on every call, not an Idempotency-Key replay. NOT_ENABLED does not grant business authorization. NEED_EVIDENCE returns the frozen Revision, ChangeSet and scoped submission URL. A submission credential is returned only when this call creates the Run; reuse requires the securely saved credential or explicit recovery. No Override semantics are implemented.
+	CheckAction(ctx context.Context, params *CheckActionParams, body CheckActionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPolicyRuns performs a GET /runtime/v1alpha1/runs (the `ListPolicyRuns` operationId) request.
 	//
@@ -2461,6 +2552,38 @@ func (c *Client) GetOpenAPI(ctx context.Context, reqEditors ...RequestEditorFn) 
 // GetReadiness performs a GET /readyz (the `GetReadiness` operationId) request.
 func (c *Client) GetReadiness(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetReadinessRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckActionWithBody performs a POST /runtime/v1alpha1/actions:check (the `CheckAction` operationId) request,
+// with any type of body and a specified content type.
+//
+// Check an action using the authenticated caller identity and current enriched ChangeSet. A matching Policy binding enables its resource; otherwise the Scene default Policy enables unbound resources. With neither a binding nor a default Policy, return NOT_ENABLED without creating a Run. Reuse an unexpired matching Run or create a new assessment generation. The selected Policy and explicit Revision pin are part of the assessment key. Changing either selects a separate assessment. An unpinned active Revision update preserves the frozen Revision of an unexpired Run. This is a fresh observation on every call, not an Idempotency-Key replay. NOT_ENABLED does not grant business authorization. NEED_EVIDENCE returns the frozen Revision, ChangeSet and scoped submission URL. A submission credential is returned only when this call creates the Run; reuse requires the securely saved credential or explicit recovery. No Override semantics are implemented.
+func (c *Client) CheckActionWithBody(ctx context.Context, params *CheckActionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckActionRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckAction performs a POST /runtime/v1alpha1/actions:check (the `CheckAction` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Check an action using the authenticated caller identity and current enriched ChangeSet. A matching Policy binding enables its resource; otherwise the Scene default Policy enables unbound resources. With neither a binding nor a default Policy, return NOT_ENABLED without creating a Run. Reuse an unexpired matching Run or create a new assessment generation. The selected Policy and explicit Revision pin are part of the assessment key. Changing either selects a separate assessment. An unpinned active Revision update preserves the frozen Revision of an unexpired Run. This is a fresh observation on every call, not an Idempotency-Key replay. NOT_ENABLED does not grant business authorization. NEED_EVIDENCE returns the frozen Revision, ChangeSet and scoped submission URL. A submission credential is returned only when this call creates the Run; reuse requires the securely saved credential or explicit recovery. No Override semantics are implemented.
+func (c *Client) CheckAction(ctx context.Context, params *CheckActionParams, body CheckActionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckActionRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4596,6 +4719,59 @@ func NewGetReadinessRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewCheckActionRequest calls the generic CheckAction builder with application/json body
+func NewCheckActionRequest(server string, params *CheckActionParams, body CheckActionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCheckActionRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewCheckActionRequestWithBody constructs an http.Request for the CheckAction method, with any body, and a specified content type
+func NewCheckActionRequestWithBody(server string, params *CheckActionParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/runtime/v1alpha1/actions:check")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Guardrail-CSRF", params.XGuardrailCSRF, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("X-Guardrail-CSRF", headerParam0)
+
+	}
+
+	return req, nil
+}
+
 // NewListPolicyRunsRequest constructs an http.Request for the ListPolicyRuns method
 func NewListPolicyRunsRequest(server string, params *ListPolicyRunsParams) (*http.Request, error) {
 	var err error
@@ -5396,6 +5572,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetReadinessWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetReadinessResponse, error)
+
+	// CheckActionWithBodyWithResponse performs a POST /runtime/v1alpha1/actions:check (the `CheckAction` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Check an action using the authenticated caller identity and current enriched ChangeSet. A matching Policy binding enables its resource; otherwise the Scene default Policy enables unbound resources. With neither a binding nor a default Policy, return NOT_ENABLED without creating a Run. Reuse an unexpired matching Run or create a new assessment generation. The selected Policy and explicit Revision pin are part of the assessment key. Changing either selects a separate assessment. An unpinned active Revision update preserves the frozen Revision of an unexpired Run. This is a fresh observation on every call, not an Idempotency-Key replay. NOT_ENABLED does not grant business authorization. NEED_EVIDENCE returns the frozen Revision, ChangeSet and scoped submission URL. A submission credential is returned only when this call creates the Run; reuse requires the securely saved credential or explicit recovery. No Override semantics are implemented.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	CheckActionWithBodyWithResponse(ctx context.Context, params *CheckActionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckActionResponse, error)
+
+	// CheckActionWithResponse performs a POST /runtime/v1alpha1/actions:check (the `CheckAction` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Check an action using the authenticated caller identity and current enriched ChangeSet. A matching Policy binding enables its resource; otherwise the Scene default Policy enables unbound resources. With neither a binding nor a default Policy, return NOT_ENABLED without creating a Run. Reuse an unexpired matching Run or create a new assessment generation. The selected Policy and explicit Revision pin are part of the assessment key. Changing either selects a separate assessment. An unpinned active Revision update preserves the frozen Revision of an unexpired Run. This is a fresh observation on every call, not an Idempotency-Key replay. NOT_ENABLED does not grant business authorization. NEED_EVIDENCE returns the frozen Revision, ChangeSet and scoped submission URL. A submission credential is returned only when this call creates the Run; reuse requires the securely saved credential or explicit recovery. No Override semantics are implemented.
+	CheckActionWithResponse(ctx context.Context, params *CheckActionParams, body CheckActionJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckActionResponse, error)
 
 	// ListPolicyRunsWithResponse performs a GET /runtime/v1alpha1/runs (the `ListPolicyRuns` operationId) request.
 	//
@@ -7658,6 +7848,68 @@ func (r GetReadinessResponse) ContentType() string {
 	return ""
 }
 
+// CheckActionResponse200Headers the declared response headers of an HTTP 200 response for CheckAction
+type CheckActionResponse200Headers struct {
+	XTraceID string
+}
+
+// CheckActionResponseDefaultHeaders the declared response headers of an HTTP default response for CheckAction
+type CheckActionResponseDefaultHeaders struct {
+	XTraceID string
+}
+
+type CheckActionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ActionCheckResponse
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *RunError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *CheckActionResponse200Headers
+	// HeadersDefault the parsed response headers for an HTTP default response
+	HeadersDefault *CheckActionResponseDefaultHeaders
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckActionResponse) GetJSON200() *ActionCheckResponse {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CheckActionResponse) GetJSONDefault() *RunError {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckActionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckActionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckActionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckActionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // ListPolicyRunsResponse200Headers the declared response headers of an HTTP 200 response for ListPolicyRuns
 type ListPolicyRunsResponse200Headers struct {
 	XTraceID string
@@ -8764,6 +9016,32 @@ func (c *ClientWithResponses) GetReadinessWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetReadinessResponse(rsp)
+}
+
+// CheckActionWithBodyWithResponse performs a POST /runtime/v1alpha1/actions:check (the `CheckAction` operationId) request,
+// with any type of body and a specified content type.
+//
+// Check an action using the authenticated caller identity and current enriched ChangeSet. A matching Policy binding enables its resource; otherwise the Scene default Policy enables unbound resources. With neither a binding nor a default Policy, return NOT_ENABLED without creating a Run. Reuse an unexpired matching Run or create a new assessment generation. The selected Policy and explicit Revision pin are part of the assessment key. Changing either selects a separate assessment. An unpinned active Revision update preserves the frozen Revision of an unexpired Run. This is a fresh observation on every call, not an Idempotency-Key replay. NOT_ENABLED does not grant business authorization. NEED_EVIDENCE returns the frozen Revision, ChangeSet and scoped submission URL. A submission credential is returned only when this call creates the Run; reuse requires the securely saved credential or explicit recovery. No Override semantics are implemented.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) CheckActionWithBodyWithResponse(ctx context.Context, params *CheckActionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckActionResponse, error) {
+	rsp, err := c.CheckActionWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckActionResponse(rsp)
+}
+
+// CheckActionWithResponse performs a POST /runtime/v1alpha1/actions:check (the `CheckAction` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Check an action using the authenticated caller identity and current enriched ChangeSet. A matching Policy binding enables its resource; otherwise the Scene default Policy enables unbound resources. With neither a binding nor a default Policy, return NOT_ENABLED without creating a Run. Reuse an unexpired matching Run or create a new assessment generation. The selected Policy and explicit Revision pin are part of the assessment key. Changing either selects a separate assessment. An unpinned active Revision update preserves the frozen Revision of an unexpired Run. This is a fresh observation on every call, not an Idempotency-Key replay. NOT_ENABLED does not grant business authorization. NEED_EVIDENCE returns the frozen Revision, ChangeSet and scoped submission URL. A submission credential is returned only when this call creates the Run; reuse requires the securely saved credential or explicit recovery. No Override semantics are implemented.
+func (c *ClientWithResponses) CheckActionWithResponse(ctx context.Context, params *CheckActionParams, body CheckActionJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckActionResponse, error) {
+	rsp, err := c.CheckAction(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckActionResponse(rsp)
 }
 
 // ListPolicyRunsWithResponse performs a GET /runtime/v1alpha1/runs (the `ListPolicyRuns` operationId) request.
@@ -10860,6 +11138,62 @@ func ParseGetReadinessResponse(rsp *http.Response) (*GetReadinessResponse, error
 	return response, nil
 }
 
+// ParseCheckActionResponse parses an HTTP response from a CheckActionWithResponse call
+func ParseCheckActionResponse(rsp *http.Response) (*CheckActionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckActionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ActionCheckResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest RunError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers CheckActionResponse200Headers
+		if values := rsp.Header.Values("X-Trace-ID"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Trace-ID", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XTraceID = value
+		}
+		response.Headers200 = &headers
+	case true:
+		var headers CheckActionResponseDefaultHeaders
+		if values := rsp.Header.Values("X-Trace-ID"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Trace-ID", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XTraceID = value
+		}
+		response.HeadersDefault = &headers
+	}
+
+	return response, nil
+}
+
 // ParseListPolicyRunsResponse parses an HTTP response from a ListPolicyRunsWithResponse call
 func ParseListPolicyRunsResponse(rsp *http.Response) (*ListPolicyRunsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -11452,6 +11786,9 @@ type ServerInterface interface {
 
 	// (GET /readyz)
 	GetReadiness(w http.ResponseWriter, r *http.Request)
+
+	// (POST /runtime/v1alpha1/actions:check)
+	CheckAction(w http.ResponseWriter, r *http.Request, params CheckActionParams)
 
 	// (GET /runtime/v1alpha1/runs)
 	ListPolicyRuns(w http.ResponseWriter, r *http.Request, params ListPolicyRunsParams)
@@ -13246,6 +13583,51 @@ func (siw *ServerInterfaceWrapper) GetReadiness(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// CheckAction operation middleware
+func (siw *ServerInterfaceWrapper) CheckAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CheckActionParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-Guardrail-CSRF" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Guardrail-CSRF")]; found {
+		var XGuardrailCSRF CheckActionParamsXGuardrailCSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Guardrail-CSRF", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Guardrail-CSRF", valueList[0], &XGuardrailCSRF, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Guardrail-CSRF", Err: err})
+			return
+		}
+
+		params.XGuardrailCSRF = XGuardrailCSRF
+
+	} else {
+		err := fmt.Errorf("Header parameter X-Guardrail-CSRF is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-Guardrail-CSRF", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckAction(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPolicyRuns operation middleware
 func (siw *ServerInterfaceWrapper) ListPolicyRuns(w http.ResponseWriter, r *http.Request) {
 
@@ -13783,6 +14165,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1alpha1/meta/version", wrapper.GetVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1alpha1/meta/capabilities", wrapper.GetCapabilities)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/openapi.yaml", wrapper.GetOpenAPI)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/runtime/v1alpha1/actions:check", wrapper.CheckAction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/runtime/v1alpha1/runs", wrapper.ListPolicyRuns)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/runtime/v1alpha1/runs", wrapper.CreatePolicyRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/runtime/v1alpha1/runs/{runId}", wrapper.GetPolicyRun)

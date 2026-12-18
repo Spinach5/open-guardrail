@@ -156,15 +156,22 @@ func visibleRunScene(ctx context.Context, q rowQueryer, scope runapp.Scope, scen
 }
 
 func replayRunID(ctx context.Context, q rowQueryer, scope runapp.Scope, key, requestDigest string) (string, error) {
-	var digest, id string
-	err := q.QueryRowContext(ctx, "SELECT run_id,request_digest FROM guardrail_run WHERE workspace_id=(SELECT id FROM workspace WHERE workspace_id=$1) AND project_id=(SELECT id FROM project WHERE project_id=$2) AND idempotency_key=$3", scope.WorkspaceID, scope.ProjectID, key).Scan(&id, &digest)
+	row := q.QueryRowContext(ctx, "SELECT run_id,request_digest,idempotency_key FROM guardrail_run WHERE workspace_id=(SELECT id FROM workspace WHERE workspace_id=$1) AND project_id=(SELECT id FROM project WHERE project_id=$2) AND idempotency_key=$3", scope.WorkspaceID, scope.ProjectID, key)
+	id, _, err := scanReplay(row, requestDigest)
+	return id, err
+}
+
+// Check the persisted identity for both caller keys and derived action keys.
+func scanReplay(row scanner, requestDigest string) (string, string, error) {
+	var id, digest, key string
+	err := row.Scan(&id, &digest, &key)
 	if err != nil {
-		return "", runError(err)
+		return "", "", runError(err)
 	}
 	if digest != requestDigest {
-		return "", runapp.ErrIdempotencyConflict
+		return "", "", runapp.ErrIdempotencyConflict
 	}
-	return id, nil
+	return id, key, nil
 }
 
 // ReplayPolicyRun checks request identity before any external business lookup.
@@ -201,12 +208,14 @@ func (s *Runs) CreatePolicyRun(ctx context.Context, scope runapp.Scope, input ru
 		return runapp.PolicyRun{}, false, runapp.ErrNotFound
 	}
 	// Lock the Scene before establishing a MySQL consistent-read snapshot.
-	if id, err := replayRunID(ctx, tx, scope, input.IdempotencyKey, input.RequestDigest); err == nil {
-		_ = tx.Rollback()
-		refreshed, refreshErr := s.RefreshPolicyRun(ctx, scope, id, input.Now)
-		return refreshed, false, refreshErr
-	} else if !errors.Is(err, runapp.ErrNotFound) {
-		return runapp.PolicyRun{}, false, err
+	if !input.ActionCheck {
+		if id, err := replayRunID(ctx, tx, scope, input.IdempotencyKey, input.RequestDigest); err == nil {
+			_ = tx.Rollback()
+			refreshed, refreshErr := s.RefreshPolicyRun(ctx, scope, id, input.Now)
+			return refreshed, false, refreshErr
+		} else if !errors.Is(err, runapp.ErrNotFound) {
+			return runapp.PolicyRun{}, false, err
+		}
 	}
 	selectedPolicy, selectedRevision := "", input.PolicyRevisionID
 	var selection *runapp.Selection
@@ -253,6 +262,17 @@ func (s *Runs) CreatePolicyRun(ctx context.Context, scope runapp.Scope, input ru
 	   WHERE sc.workspace_id=(SELECT id FROM workspace WHERE workspace_id=$1) AND sc.project_id=(SELECT id FROM project WHERE project_id=$2) AND sc.scene_key=$3 AND r.policy_revision_id=$4 AND p.lifecycle_state='ACTIVE' AND r.status IN ('PUBLISHED','DRAFT')`, scope.WorkspaceID, scope.ProjectID, input.SceneKey, selectedRevision).Scan(&policyID, &revisionID, &digest, &canonical, &yaml, &revisionStatus, &ttl)
 	}
 	if errors.Is(err, sql.ErrNoRows) {
+		// A configured but unusable policy must never disable a check.
+		if input.ActionCheck && selectedPolicy == "" {
+			var defaultID sql.NullInt64
+			err = tx.QueryRowContext(ctx, "SELECT default_policy_id FROM scene WHERE workspace_id=(SELECT id FROM workspace WHERE workspace_id=$1) AND project_id=(SELECT id FROM project WHERE project_id=$2) AND scene_key=$3 AND deleted_at IS NULL", scope.WorkspaceID, scope.ProjectID, input.SceneKey).Scan(&defaultID)
+			if err != nil {
+				return runapp.PolicyRun{}, false, runError(err)
+			}
+			if !defaultID.Valid {
+				return runapp.PolicyRun{}, false, runapp.ErrActionNotEnabled
+			}
+		}
 		return runapp.PolicyRun{}, false, runapp.ErrSpecNotPublished
 	}
 	if err != nil {
@@ -292,6 +312,22 @@ func (s *Runs) CreatePolicyRun(ctx context.Context, scope runapp.Scope, input ru
 		}
 		if err = tx.QueryRowContext(ctx, query, policyID, revisionID).Scan(&yaml, &digest, &canonical, &revisionStatus); err != nil {
 			return runapp.PolicyRun{}, false, runError(err)
+		}
+	}
+	if input.ActionCheck {
+		if revisionStatus != "PUBLISHED" {
+			return runapp.PolicyRun{}, false, runapp.ErrSpecNotPublished
+		}
+		// Only an explicit pin contributes to identity. Active revisions stay frozen until expiry.
+		identity, _ := json.Marshal([]string{input.SceneKey, input.BusinessID, input.ChangeSetDigest, policyID, selectedRevision})
+		input.RequestDigest = modelDigest(string(identity))
+		var current *runapp.PolicyRun
+		input.IdempotencyKey, current, err = s.actionRunKey(ctx, tx, scope, input.RequestDigest, input.Now)
+		if err != nil {
+			return runapp.PolicyRun{}, false, err
+		}
+		if current != nil {
+			return *current, false, nil
 		}
 	}
 	if revisionStatus == "DRAFT" {

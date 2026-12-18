@@ -91,7 +91,7 @@ func hideUnconfiguredRoutes(next http.Handler, options Options) http.Handler {
 		specRoute := strings.HasPrefix(r.URL.Path, "/api/v1alpha1/scenes") ||
 			strings.HasPrefix(r.URL.Path, "/api/v1alpha1/policies/") ||
 			strings.HasPrefix(r.URL.Path, "/api/v1alpha1/policy-revisions/")
-		runRoute := r.URL.Path == "/runtime/v1alpha1/runs" || strings.HasPrefix(r.URL.Path, "/runtime/v1alpha1/runs/") ||
+		runRoute := r.URL.Path == "/runtime/v1alpha1/actions:check" || r.URL.Path == "/runtime/v1alpha1/runs" || strings.HasPrefix(r.URL.Path, "/runtime/v1alpha1/runs/") ||
 			r.URL.Path == "/api/v1alpha1/runs" || strings.HasPrefix(r.URL.Path, "/api/v1alpha1/runs/")
 		if (auditRoute && options.Audits == nil) || (specRoute && options.ModelSpecs == nil) || (runRoute && options.ModelRuns == nil) {
 			writeError(w, r, http.StatusNotFound, "NOT_FOUND", "Resource not found")
@@ -133,6 +133,7 @@ func (s *server) GetCapabilities(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.options.ModelRuns != nil {
 		response.Features = append(response.Features, "policy-revision-runs", "explicit-revision-run-scope", "multi-submission-decision", "run-expiry-decision-validity", "run-scoped-submission-token", "run-diagnostic-report")
+		response.Features = append(response.Features, "action-checks")
 	}
 	storage := s.check.StorageCapability()
 	supportLevel, ok := contractStorageSupportLevel(storage.SupportLevel)
