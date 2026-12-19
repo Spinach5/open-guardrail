@@ -37,6 +37,7 @@ mkdir -p packs/example
 printf '{}\n' > packs/registry.json
 printf 'name: example\n' > packs/example/pack.yaml
 printf 'kind: GuardrailSpec\n' > packs/example/spec.yaml
+printf 'pack guide\n' > packs/README.md
 mkdir -p skills/open-guardrail/references skills/unrelated
 printf 'cli skill\n' > skills/open-guardrail/SKILL.md
 for ref in runs-and-submissions scenes-and-bindings spec-authoring; do
@@ -136,7 +137,7 @@ with tarfile.open(sys.argv[1], "r:gz") as archive:
         assert member.mode == expected_mode, member.name
 PYTEST
 
-  for file in open-guardrail guardrailctl guardrailctl-hook guardrailctl-pack guardrailctl-mcp packs/registry.json packs/example/pack.yaml packs/example/spec.yaml docs/architecture.md cmd/guardrailctl/README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md LICENSE NOTICE third_party/go-modules.tsv third_party/notices.tsv third_party/README.md third_party/licenses/example.com/dependency@v1.0.0/LICENSE deploy/config.example.yaml examples/policies/recovery.yaml integrations/jenkins/adapter.py .agents/skills/open-guardrail-demo/SKILL.md \
+  for file in open-guardrail guardrailctl guardrailctl-hook guardrailctl-pack guardrailctl-mcp packs/registry.json packs/README.md packs/example/pack.yaml packs/example/spec.yaml docs/architecture.md cmd/guardrailctl/README.md CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md LICENSE NOTICE third_party/go-modules.tsv third_party/notices.tsv third_party/README.md third_party/licenses/example.com/dependency@v1.0.0/LICENSE deploy/config.example.yaml examples/policies/recovery.yaml integrations/jenkins/adapter.py .agents/skills/open-guardrail-demo/SKILL.md \
     skills/open-guardrail/SKILL.md \
     skills/open-guardrail/references/runs-and-submissions.md \
     skills/open-guardrail/references/scenes-and-bindings.md \

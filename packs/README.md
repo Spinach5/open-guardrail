@@ -41,9 +41,9 @@ changes before the retry.
 ```
 
 Formatting, linting, type checking and the test command all still pass, because
-the test executes and raises no error. The pack blocks the commit: the
-assertion that verified the result was weakened without equivalent replacement
-coverage.
+the test executes and raises no error. The evaluator should report `BLOCKED`, so
+the hook denies the retry: the assertion that verified the result was weakened
+without equivalent replacement coverage.
 
 ## Adding or changing a built-in pack
 

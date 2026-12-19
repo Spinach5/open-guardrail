@@ -23,7 +23,7 @@ CLI_SKILL_FILES = (
 PUBLIC_PATHS = (
     "README.md", "CONTRIBUTING.md", "LICENSE*", "NOTICE*", "SECURITY.md",
     "CODE_OF_CONDUCT.md", "MAINTAINERS.md", "third_party", "docs", "examples", "integrations",
-    "scenarios", "packs/registry.json", "packs/*/pack.yaml", "packs/*/spec.yaml",
+    "scenarios", "packs/README.md", "packs/registry.json", "packs/*/pack.yaml", "packs/*/spec.yaml",
     *CLI_SKILL_FILES,
     ".agents/skills/open-guardrail-demo", "cmd/guardrailctl/README.md",
     "api/openapi/openapi.yaml", "deploy/config.example.yaml",
