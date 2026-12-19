@@ -231,10 +231,21 @@ def prepare_gate(input_data, state_dir, recipient, envelope_path, age="age"):
 
 def finalize_gate(cli, state_dir):
     """Read the authoritative Decision after the Agent phase has ended."""
+    _check_gate(cli, state_dir, polling=False)
+
+
+def poll_gate(cli, state_dir):
+    """Return false while OPEN; permit rollout only after a fresh server read."""
+    return _check_gate(cli, state_dir, polling=True)
+
+
+def _check_gate(cli, state_dir, *, polling):
     state_dir = Path(state_dir)
     state = json.loads((state_dir / "state.json").read_text(encoding="utf-8"))
     run_id = state["runId"]
     final = json.loads(command(cli, "--format", "json", "run", "get", run_id))
+    if polling and final["status"] == "OPEN":
+        return False
     print(f"Run {run_id}: status={final['status']} result={final.get('result')} "
           f"decision={final.get('decision')}")
     decision_expired = final.get("decisionExpiresAt", 0) <= time.time()
@@ -280,13 +291,4 @@ def finalize_gate(cli, state_dir):
         raise GateStopped("DECISION_EXPIRED" if expired else "DECISION_REJECTED", "decision",
                           f"Run {run_id} did not return a current ALLOW; promotion stopped",
                           server_decision=final.get("decision"), business_evidence=business_evidence)
-
-
-def poll_gate(cli, state_dir):
-    """Return false while OPEN; permit rollout only after a fresh server read."""
-    state = json.loads((Path(state_dir) / "state.json").read_text(encoding="utf-8"))
-    final = json.loads(command(cli, "--format", "json", "run", "get", state["runId"]))
-    if final["status"] == "OPEN":
-        return False
-    finalize_gate(cli,  state_dir)
     return True

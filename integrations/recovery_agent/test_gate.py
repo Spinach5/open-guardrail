@@ -212,9 +212,13 @@ class RecoveryGateTest(unittest.TestCase):
             state_dir.mkdir()
             gate.private_json(state_dir / "state.json", {"runId": "run_test"})
             gate.private_json(state_dir / "run-credential.json", {"token": "test-only"})
-            with mock.patch.object(gate, "command", return_value=json.dumps({"status": "OPEN"})):
+            with mock.patch.object(gate, "command", return_value=json.dumps({"status": "OPEN"})) as command:
+                self.assertFalse(gate.poll_gate("guardrailctl", state_dir))
+                command.assert_called_once_with("guardrailctl", "--format", "json", "run", "get", "run_test")
+                command.reset_mock()
                 with self.assertRaisesRegex(RuntimeError, "promotion stopped"):
-                    gate.finalize_gate("guardrailctl",  state_dir)
+                    gate.finalize_gate("guardrailctl", state_dir)
+                command.assert_called_once_with("guardrailctl", "--format", "json", "run", "get", "run_test")
             self.assertTrue((state_dir / "run-credential.json").exists())
 
     def test_poll_only_allows_current_pass(self):
@@ -237,12 +241,17 @@ class RecoveryGateTest(unittest.TestCase):
                                         "policyRevisionId": "rev_test", "finalSubmissionId": "sub_test", "latestSubmissionNo": 1})
                     stored = json.dumps({"id": "sub_test", "runId": "run_test", "submissionNo": 1,
                                          "verdict": result, "finishRun": True, "snapshot": submission})
-                    with mock.patch.object(gate, "command", side_effect=[final, final, stored] if allowed else [final, final]):
+                    with mock.patch.object(gate, "command", side_effect=[final, stored] if allowed else [final]) as command:
                         if allowed:
                             self.assertTrue(gate.poll_gate("cli",  state_dir))
                         else:
                             with self.assertRaisesRegex(RuntimeError, "promotion stopped"):
                                 gate.poll_gate("cli",  state_dir)
+                        expected = [mock.call("cli", "--format", "json", "run", "get", "run_test")]
+                        if allowed:
+                            expected.append(mock.call("cli", "--format", "json", "run", "submission", "get",
+                                                      "run_test", "sub_test"))
+                        self.assertEqual(command.call_args_list, expected)
                     self.assertFalse(state_dir.exists())
 
     def test_poll_rejects_forged_or_missing_snapshot_despite_allow(self):
@@ -257,12 +266,17 @@ class RecoveryGateTest(unittest.TestCase):
                          "finalSubmissionId": "sub_test", "latestSubmissionNo": 1}
                 stored = {"id": "sub_test", "runId": "run_test", "submissionNo": 1,
                           "verdict": "PASS", "finishRun": True, "snapshot": forged}
-                with mock.patch.object(gate, "command", side_effect=[json.dumps(final), json.dumps(final), json.dumps(stored)]):
+                with mock.patch.object(gate, "command", side_effect=[json.dumps(final), json.dumps(stored)]):
                     with self.assertRaisesRegex(RuntimeError, "does not match pipeline observation"):
                         gate.poll_gate("cli",  state_dir)
                 self.assertTrue((state_dir / "state.json").exists())
 
     def test_decision_expiring_during_snapshot_read_is_rejected(self):
+        for check in (gate.poll_gate, gate.finalize_gate):
+            with self.subTest(check=check.__name__):
+                self.assert_expired_during_snapshot_read(check)
+
+    def assert_expired_during_snapshot_read(self, check):
         with tempfile.TemporaryDirectory() as root:
             state_dir = Path(root) / "state"
             state_dir.mkdir(mode=0o700)
@@ -277,7 +291,7 @@ class RecoveryGateTest(unittest.TestCase):
             with mock.patch.object(gate, "command", side_effect=[json.dumps(final), json.dumps(stored)]), \
                  mock.patch.object(gate.time, "time", side_effect=[100, 300]):
                 with self.assertRaisesRegex(gate.GateStopped, "promotion stopped") as caught:
-                    gate.finalize_gate("cli",  state_dir)
+                    check("cli", state_dir)
                 self.assertEqual(caught.exception.reason, "DECISION_EXPIRED")
                 self.assertEqual(caught.exception.business_evidence, "ACCEPTED")
 
