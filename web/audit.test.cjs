@@ -22,6 +22,18 @@ function page() {
   return {context, elements, state, calls, downloads};
 }
 const settle = () => new Promise(resolve => setImmediate(resolve));
+test("reapplying the same filters reloads the first audit page", async () => {
+  const p = page();
+  const audit = p.context.window.AuditUI;
+  p.context.window.ConsoleUI = {go(path) { audit.route(new URLSearchParams(path.split("?")[1])); }};
+  audit.route(new URLSearchParams("actorId=admin")); await settle();
+  await p.elements.get("next-audit").handlers.click();
+  p.elements.get("audit-filters").handlers.submit({preventDefault() {}}); await settle();
+  assert.equal(p.calls.length, 3);
+  assert.match(p.calls.at(-1), /actorId=admin/);
+  assert.doesNotMatch(p.calls.at(-1), /cursor=/);
+});
+
 test("audit paging preserves filters and renders historical content as text", async () => {
   const p = page();p.context.window.AuditUI.route(new URLSearchParams("actorId=admin"));await settle();
   assert.match(p.calls[0], /actorId=admin/);

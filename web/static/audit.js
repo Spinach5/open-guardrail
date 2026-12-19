@@ -88,7 +88,10 @@
       } else params.set(name, value);
     }
     if (!validTimeRange(params)) { message("auditInvalidTime"); return; }
-    if (window.ConsoleUI) window.ConsoleUI.go("audit?" + params);
+    if (window.ConsoleUI) {
+      if (params.toString() === filters.toString()) reset();
+      window.ConsoleUI.go("audit?" + params);
+    }
     else { reset(); filters = params; void load(); }
   });
   el("previous-audit").addEventListener("click", () => cursors.length > 1 && load(cursors.slice(0, -1)));
