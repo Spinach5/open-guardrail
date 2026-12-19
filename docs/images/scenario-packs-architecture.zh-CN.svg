@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="740" viewBox="0 0 1600 740" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">OpenGuardrail 三层架构：场景包、通道插件与门禁核心</title>
+  <desc id="arch-desc">展示 OpenGuardrail 三层解耦架构：上层为声明式场景包（ocr-push-gate、artifact-promotion、自定义场景包），中层为可复用通道插件（guardrailctl pack、hook、mcp），底层为场景无关的 OpenGuardrail Go 核心。</desc>
+  <defs>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#268cf3"/>
+      <stop offset="1" stop-color="#155cc0"/>
+    </linearGradient>
+    <linearGradient id="layerBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f1f8ff"/>
+      <stop offset="1" stop-color="#fbfdff"/>
+    </linearGradient>
+    <linearGradient id="coreBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f2942"/>
+      <stop offset="1" stop-color="#173a5e"/>
+    </linearGradient>
+    <marker id="arrowDown" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L9 5 L0 10 Z" fill="#294760"/>
+    </marker>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Arial, sans-serif; fill: #17324d; }
+      .muted { fill: #5b7086; }
+      .blue { fill: #155db8; }
+      .green { fill: #0f766e; }
+      .white { fill: #ffffff; }
+      .whiteMuted { fill: #b8d0e8; }
+      .layerCard { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1.6; }
+      .pluginLayer { fill: url(#layerBlue); stroke: #89b6e9; stroke-width: 1.8; }
+      .itemCard { fill: #ffffff; stroke: #d7e2ee; stroke-width: 1.4; }
+      .label { font-size: 13px; font-weight: 700; letter-spacing: 0.6px; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="740" fill="#ffffff"/>
+
+  <!-- Header -->
+  <path d="M52 34 L72 42 V60 C72 74 61 83 52 87 C43 83 32 74 32 60 V42 Z" fill="url(#brand)"/>
+  <path d="M42 60 L49 67 L63 50" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="86" y="58" font-size="28" font-weight="800">场景无关的门禁核心 × 可插拔场景包</text>
+  <text x="86" y="86" font-size="16" class="muted">无需修改 Go 代码即可声明式发布新场景；使用者按需安装、启停并组合多个场景。</text>
+  <rect x="1310" y="36" width="242" height="34" rx="17" fill="#eef6ff" stroke="#c7def8"/>
+  <text x="1431" y="58" text-anchor="middle" font-size="14" font-weight="600" class="blue mono">pack · hook · mcp</text>
+
+  <!-- Layer 1: Scenario Packs -->
+  <rect x="48" y="114" width="1504" height="176" rx="16" class="layerCard"/>
+  <text x="76" y="144" class="label blue">第 1 层 · 声明式场景包（pack.yaml + .guardrail/specs/&lt;pack&gt;.yaml）</text>
+  <rect x="1352" y="124" width="172" height="28" rx="14" fill="#e7f6ef" stroke="#a7d8c5"/>
+  <text x="1438" y="143" text-anchor="middle" font-size="12" font-weight="700" class="green">零可执行代码</text>
+
+  <!-- Pack 1 -->
+  <rect x="76" y="160" width="460" height="110" rx="12" class="itemCard"/>
+  <text x="98" y="190" font-size="18" font-weight="700" class="mono">ocr-push-gate</text>
+  <rect x="394" y="170" width="122" height="24" rx="12" fill="#eef6ff" stroke="#c7def8"/>
+  <text x="455" y="186" text-anchor="middle" font-size="12" font-weight="600" class="blue">内置 · hook</text>
+  <text x="98" y="218" font-size="14" class="muted">单分支 git push 前由独立只读裁判（ocr）</text>
+  <text x="98" y="240" font-size="14" class="muted">执行自然语言语义代码审查。</text>
+
+  <!-- Pack 2 -->
+  <rect x="570" y="160" width="460" height="110" rx="12" class="itemCard"/>
+  <text x="592" y="190" font-size="18" font-weight="700" class="mono">artifact-promotion</text>
+  <rect x="862" y="170" width="148" height="24" rx="12" fill="#eef6ff" stroke="#c7def8"/>
+  <text x="936" y="186" text-anchor="middle" font-size="12" font-weight="600" class="blue">内置 · hook / mcp</text>
+  <text x="592" y="218" font-size="14" class="muted">产物晋级前核验不可变标识与目标环境，</text>
+  <text x="592" y="240" font-size="14" class="muted">同时覆盖命令行与 MCP 两种入口。</text>
+
+  <!-- Pack 3 -->
+  <rect x="1064" y="160" width="460" height="110" rx="12" class="itemCard"/>
+  <text x="1086" y="190" font-size="18" font-weight="700">自定义场景包</text>
+  <rect x="1396" y="170" width="108" height="24" rx="12" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="1450" y="186" text-anchor="middle" font-size="12" font-weight="600" class="muted">声明式模板</text>
+  <text x="1086" y="218" font-size="14" class="muted">支持命令准入与 MCP 代理两类声明式模板，</text>
+  <text x="1086" y="240" font-size="14" class="muted">多包叠加默认采用严格 AND 语义。</text>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="306" y1="290" x2="306" y2="334" stroke="#294760" stroke-width="2" marker-end="url(#arrowDown)"/>
+  <line x1="1294" y1="290" x2="1294" y2="334" stroke="#294760" stroke-width="2" marker-end="url(#arrowDown)"/>
+  <rect x="444" y="298" width="712" height="30" rx="15" fill="#fffbeb" stroke="#f5d08a"/>
+  <text x="800" y="318" text-anchor="middle" font-size="13" font-weight="600" fill="#854d0e">通道规则决定「拦什么」  →  GuardrailSpec 定义「必须提交哪些证据才放行」</text>
+
+  <!-- Layer 2: Channel Plugins -->
+  <rect x="48" y="338" width="1504" height="176" rx="16" class="pluginLayer"/>
+  <text x="76" y="368" class="label blue">第 2 层 · 可复用通道插件（kubectl 风格 PATH 自动发现 · 已随原生归档一并发布）</text>
+
+  <!-- Plugin 1 -->
+  <rect x="76" y="384" width="460" height="110" rx="12" class="itemCard"/>
+  <text x="98" y="414" font-size="18" font-weight="700" class="mono blue">guardrailctl pack</text>
+  <text x="98" y="442" font-size="14" class="muted">从内置或本地源搜索、安装、启停与卸载</text>
+  <text x="98" y="464" font-size="14" class="muted">场景包，统一管理多场景组合。</text>
+
+  <!-- Plugin 2 -->
+  <rect x="570" y="384" width="460" height="110" rx="12" class="itemCard"/>
+  <text x="592" y="414" font-size="18" font-weight="700" class="mono blue">guardrailctl hook</text>
+  <text x="592" y="442" font-size="14" class="muted">面向 Claude Code / Codex CLI 的 PreToolUse</text>
+  <text x="592" y="464" font-size="14" class="muted">门禁，同时支持场景包与直接项目命令护栏。</text>
+
+  <!-- Plugin 3 -->
+  <rect x="1064" y="384" width="460" height="110" rx="12" class="itemCard"/>
+  <text x="1086" y="414" font-size="18" font-weight="700" class="mono blue">guardrailctl mcp</text>
+  <text x="1086" y="442" font-size="14" class="muted">通用 stdio MCP 代理，支持参数绑定 ALLOW</text>
+  <text x="1086" y="464" font-size="14" class="muted">与单工具本地 Spec 懒解析。</text>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="306" y1="514" x2="306" y2="546" stroke="#294760" stroke-width="2" marker-end="url(#arrowDown)"/>
+  <line x1="800" y1="514" x2="800" y2="546" stroke="#294760" stroke-width="2" marker-end="url(#arrowDown)"/>
+  <line x1="1294" y1="514" x2="1294" y2="546" stroke="#294760" stroke-width="2" marker-end="url(#arrowDown)"/>
+
+  <!-- Layer 3: Core -->
+  <rect x="48" y="550" width="1504" height="142" rx="16" fill="url(#coreBg)"/>
+  <path d="M98 582 L114 589 V603 C114 614 105 621 98 624 C91 621 82 614 82 603 V589 Z" fill="url(#brand)"/>
+  <path d="M91 603 L96 608 L106 596" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="132" y="602" font-size="24" font-weight="800" class="white">OpenGuardrail 核心</text>
+  <text x="132" y="628" font-size="15" class="whiteMuted">OpenAPI v1alpha1 · SQLite / PostgreSQL · 内嵌 Web 控制台</text>
+
+  <!-- Core pills -->
+  <g transform="translate(132, 646)">
+    <rect x="0" y="0" width="94" height="28" rx="14" fill="#1e4976" stroke="#4f86c6"/>
+    <text x="47" y="19" text-anchor="middle" font-size="13" font-weight="600" class="white mono">scene</text>
+    <rect x="106" y="0" width="98" height="28" rx="14" fill="#1e4976" stroke="#4f86c6"/>
+    <text x="155" y="19" text-anchor="middle" font-size="13" font-weight="600" class="white mono">policy</text>
+    <rect x="216" y="0" width="106" height="28" rx="14" fill="#1e4976" stroke="#4f86c6"/>
+    <text x="269" y="19" text-anchor="middle" font-size="13" font-weight="600" class="white mono">binding</text>
+    <rect x="334" y="0" width="84" height="28" rx="14" fill="#1e4976" stroke="#4f86c6"/>
+    <text x="376" y="19" text-anchor="middle" font-size="13" font-weight="600" class="white mono">run</text>
+    <rect x="430" y="0" width="92" height="28" rx="14" fill="#1e4976" stroke="#4f86c6"/>
+    <text x="476" y="19" text-anchor="middle" font-size="13" font-weight="600" class="white mono">audit</text>
+  </g>
+
+  <!-- Right callout in Core -->
+  <rect x="1088" y="582" width="432" height="78" rx="12" fill="#163b60" stroke="#3c6e9f"/>
+  <text x="1112" y="614" font-size="16" font-weight="700" class="white">进程外独立评估器</text>
+  <text x="1112" y="640" font-size="14" class="whiteMuted">Go 核心零 LLM SDK 依赖，评估器进程隔离。</text>
+
+  <!-- Footer -->
+  <text x="800" y="722" text-anchor="middle" font-size="14" class="muted">同一套场景无关的策略、证据与裁决契约，同时支撑本地 Coding Agent、MCP 工具与生产交付流水线。</text>
+</svg>
