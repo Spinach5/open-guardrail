@@ -49,7 +49,7 @@
         offset = match.index + match[0].length;
       }
       fragment.append(document.createTextNode(rest.slice(offset) + "\n"));
-      if (key && /^\s*[|>][+-]?\s*(?:#.*)?$/.test(rest)) blockIndent = indent;
+      if (key && /^\s*[|>](?:[1-9][+-]?|[+-][1-9]?)?\s*(?:#.*)?$/.test(rest)) blockIndent = indent;
     });
     highlight.replaceChildren(fragment);
     lines.textContent = rows.map((_, index) => index + 1).join("\n") + "\n";

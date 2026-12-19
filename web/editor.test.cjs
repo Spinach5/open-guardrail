@@ -21,3 +21,19 @@ test("editor position tracks the active end of a selection", () => {
   events.select();
   assert.equal(position.textContent, "1 : 2");
 });
+
+test("explicit indentation keeps block scalar content out of key highlighting", () => {
+  for (const marker of ["|2", ">-2", "|2+"]) {
+    const keys = [];
+    const input = {value: `message: ${marker}\n  example: text\nnext: value`, addEventListener() {}, setAttribute() {}};
+    const document = {
+      getElementById(id) { return id === "spec-yaml" ? input : {replaceChildren() {}, classList: {add() {}}}; },
+      createElement() { return {}; }, createTextNode() {},
+      createDocumentFragment() { return {append(...nodes) {
+        for (const node of nodes) if (node?.className === "yaml-key") keys.push(node.textContent);
+      }}; },
+    };
+    vm.runInNewContext(readFileSync(__dirname + "/static/editor.js", "utf8"), {document, window: {}});
+    assert.deepEqual(keys, ["message", "next"], marker);
+  }
+});
