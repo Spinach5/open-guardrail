@@ -107,7 +107,7 @@ spec:
 
 OpenGuardrail 可用于生产首批发布复核。以下演示使用模拟订单数据，展示即使监控与告警正常，如何通过业务一致性检查发现潜在风险。
 
-![使用模拟订单数据复核首批发布](../media/first-batch-run.gif)
+https://github.com/user-attachments/assets/917ff03c-3c23-43cd-b443-223a0642900b
 
 [本地试跑首批发布示例](../../examples/agent-demo/README.md) · [离线动图预览](../media/first-batch-run.gif) · [无需模型体验文件清理](../../examples/cleanup-demo/README.md)
 

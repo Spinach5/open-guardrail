@@ -107,7 +107,7 @@ Run `guardrailctl hook eval` after editing to sync and freeze the project Spec. 
 
 OpenGuardrail can review the first batch of a production rollout. This demo uses simulated order data to show how consistency checks between payments and orders can reveal potential risks even when metrics and alerts show no signs of trouble.
 
-![First-batch rollout review using simulated orders](docs/media/first-batch-run.en.gif)
+https://github.com/user-attachments/assets/b026bad5-45d4-481a-a1e2-819803215a91
 
 [Try the local first-batch demo](examples/agent-demo/README.md) · [Offline GIF replay](docs/media/first-batch-run.en.gif) · [Try file cleanup without a model](examples/cleanup-demo/README.md)
 
